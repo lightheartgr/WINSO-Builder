@@ -52,7 +52,12 @@
 2. Run `WINSOBuilder-Setup.exe` — it checks for Node.js (can install Node.js LTS automatically via WinGet if missing), installs WINSO Builder with Start Menu & Desktop shortcuts, and registers a clean uninstaller in Windows **Installed Apps**.
 3. Launch **WINSO Builder** (runs elevated as Administrator for DISM/ISO servicing).
 
-### Option B: Run from Source
+### Option B: Portable Edition (No Install)
+1. Download **`WINSOBuilder-Portable-v1.0.0.zip`** from the [Releases](https://github.com/lightheartgr/WINSO-Builder/releases) page.
+2. Extract `WINSOBuilder-Portable` anywhere (local drive or USB stick) — `node_modules` is pre-bundled, and all profiles, caches, and logs stay inside the extracted folder.
+3. Double-click **`WINSOBuilder.exe`**.
+
+### Option C: Run from Source
 ```powershell
 git clone https://github.com/lightheartgr/WINSO-Builder.git
 cd WINSO-Builder
@@ -67,7 +72,7 @@ Launch `WINSOBuilder.exe` (or run `npm start` from an **Administrator** terminal
 
 ---
 
-## Building the Setup Installer from Source
+## Building Installer & Portable Packages from Source
 
 Requires `.NET SDK` (with `.NET Framework 4.8` reference assemblies) and Windows `.NET Framework 4.x csc.exe`:
 
@@ -75,7 +80,9 @@ Requires `.NET SDK` (with `.NET Framework 4.8` reference assemblies) and Windows
 npm run build:setup
 ```
 
-The standalone installer is output to `dist\WINSOBuilder-Setup.exe`.
+Outputs both packages to `dist\`:
+- `dist\WINSOBuilder-Setup.exe`
+- `dist\WINSOBuilder-Portable-v1.0.0.zip`
 
 ---
 

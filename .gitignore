@@ -29,6 +29,7 @@ setup/bin/
 setup/obj/
 setup/publish/
 setup/stage/
+setup/portable-stage/
 setup/payload.zip
 dist/
 
