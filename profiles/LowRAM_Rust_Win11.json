@@ -1,0 +1,287 @@
+{
+  "iso": {
+    "sourcePath": "",
+    "outputPath": "",
+    "workDir": "",
+    "volumeLabel": "WINSO_LOWRAM_RUST",
+    "editionIndex": 1,
+    "compression": "max",
+    "keepSingleIndex": true,
+    "skipBootPrompt": true,
+    "cleanWorkDir": true
+  },
+  "debloat": {
+    "removeOneDrive": true,
+    "disableCopilot": true,
+    "disableRecall": true,
+    "disableWidgets": true,
+    "disableConsumerFeatures": true,
+    "disableStartAds": true,
+    "disableTelemetryTasks": true,
+    "cleanWin11AiUi": true,
+    "edgeDebloat": true,
+    "removeEdgeBrowser": true,
+    "cleanContextMenu": true,
+    "dismResetBase": true,
+    "disableXboxNonGaming": true,
+    "extraPrivacyInput": true,
+    "appxPackages": [
+      "Microsoft.BingNews",
+      "Microsoft.BingWeather",
+      "Microsoft.BingSearch",
+      "Clipchamp.Clipchamp",
+      "Microsoft.549981C3F5F10",
+      "Microsoft.Copilot",
+      "MicrosoftWindows.Client.WebExperience",
+      "Microsoft.WindowsFeedbackHub",
+      "Microsoft.GetHelp",
+      "Microsoft.Getstarted",
+      "Microsoft.MicrosoftSolitaireCollection",
+      "Microsoft.MicrosoftOfficeHub",
+      "Microsoft.Todos",
+      "Microsoft.PowerAutomateDesktop",
+      "Microsoft.Office.OneNote",
+      "Microsoft.OutlookForWindows",
+      "microsoft.windowscommunicationsapps",
+      "MicrosoftTeams",
+      "MSTeams",
+      "Microsoft.People",
+      "Microsoft.YourPhone",
+      "Microsoft.SkypeApp",
+      "Microsoft.WindowsMaps",
+      "Microsoft.ZuneMusic",
+      "Microsoft.ZuneVideo",
+      "Microsoft.Windows.DevHome",
+      "MicrosoftCorporationII.QuickAssist",
+      "MicrosoftCorporationII.MicrosoftFamily",
+      "Microsoft.MixedReality.Portal",
+      "Microsoft.Microsoft3DViewer",
+      "Microsoft.MSPaint",
+      "Microsoft.Wallet",
+      "Microsoft.GamingApp",
+      "Microsoft.XboxApp",
+      "Microsoft.XboxGamingOverlay",
+      "Microsoft.XboxGameOverlay",
+      "Microsoft.XboxSpeechToTextOverlay",
+      "Microsoft.Xbox.TCUI",
+      "Microsoft.XboxIdentityProvider"
+    ],
+    "customAppxPatterns": [],
+    "capabilities": [
+      "App.StepsRecorder",
+      "Browser.InternetExplorer",
+      "Microsoft.Windows.WordPad",
+      "Media.WindowsMediaPlayer"
+    ]
+  },
+  "features": {
+    "enable": [
+      "NetFx3"
+    ]
+  },
+  "scoop": {
+    "apps": [
+      {
+        "name": "brave",
+        "bucket": "extras",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/brave.json",
+        "description": "Brave Browser (with RAM-Saver & Debloat Policies)"
+      },
+      {
+        "name": "7zip",
+        "bucket": "main",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/7zip.json",
+        "description": "Lightweight file archiver"
+      },
+      {
+        "name": "oculante",
+        "bucket": "extras",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/oculante.json",
+        "description": "Fast Rust image viewer (~15MB RAM)"
+      },
+      {
+        "name": "alacritty",
+        "bucket": "extras",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/alacritty.json",
+        "description": "Fast GPU Rust terminal"
+      },
+      {
+        "name": "sumatrapdf",
+        "bucket": "extras",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/sumatrapdf.json",
+        "description": "Tiny PDF reader (~10MB RAM)"
+      },
+      {
+        "name": "everything",
+        "bucket": "extras",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/everything.json",
+        "description": "Instant NTFS file search"
+      }
+    ],
+    "bundleOfflineCache": true,
+    "createUpdateShortcut": true,
+    "installGlobal": false
+  },
+  "autoUpdate": {
+    "updateScoopOnInstall": true,
+    "updateWingetOnInstall": true,
+    "scheduleWeeklyUpdate": true
+  },
+  "klite": {
+    "enabled": true,
+    "mode": "winget",
+    "edition": "standard",
+    "offlineExePath": "",
+    "setDefaultMediaPlayer": true
+  },
+  "winrar": {
+    "keyPath": ""
+  },
+  "githubApps": {
+    "apps": [
+      {
+        "repo": "storytold/craft-launcher",
+        "name": "Craft Launcher",
+        "tag": "latest",
+        "assetName": "",
+        "assetUrl": "",
+        "installType": "msi",
+        "silentArgs": "/qn /norestart"
+      }
+    ],
+    "bundleOffline": true
+  },
+  "lowRam": {
+    "ramTriggerMode": "auto",
+    "ramThresholdGb": 4,
+    "mergeSvcHost": true,
+    "disableExtraServices": true,
+    "enableMemCompression": true,
+    "disableVisualEffects": true,
+    "disableBackgroundApps": true,
+    "disableGameDvr": true,
+    "disableDeliveryOpt": true,
+    "disableSysMain": true,
+    "disableSearchIndex": true,
+    "replaceSearchWithEverything": true,
+    "compactOs": true,
+    "browserRamSaver": true,
+    "browserDisableHwAccel": false,
+    "winRustEnabled": true,
+    "bundleWinRustOffline": true,
+    "winRustAutoLaunch": false
+  },
+  "installers": [],
+  "office": {
+    "enabled": false,
+    "setupFolder": "",
+    "productId": "ProPlus2024Volume",
+    "channel": "PerpetualVL2024",
+    "language": "en-us",
+    "arch": "64",
+    "excludeApps": [
+      "Publisher",
+      "Lync",
+      "Groove",
+      "OneDrive",
+      "Teams"
+    ]
+  },
+  "drivers": [],
+  "extraCopies": [],
+  "wingetPackages": [],
+  "defaultApps": {
+    "browser": "brave",
+    "pdf": "sumatra",
+    "media": "mpchc",
+    "images": "photoviewer",
+    "text": "keep",
+    "archives": "7zip",
+    "customEntries": []
+  },
+  "taskbar": {
+    "enabled": true,
+    "replaceExisting": true,
+    "alignLeft": true,
+    "hideTaskView": true,
+    "hideChat": true,
+    "hideWidgets": true,
+    "endTaskOnTaskbar": true,
+    "showClockSeconds": false,
+    "searchMode": "icon",
+    "start2BinPath": "",
+    "pins": [
+      {
+        "name": "File Explorer",
+        "type": "desktop",
+        "target": "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\File Explorer.lnk"
+      },
+      {
+        "name": "MPC-HC (K-Lite)",
+        "type": "desktop",
+        "target": "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\K-Lite Codec Pack\\Media Player Classic.lnk"
+      }
+    ]
+  },
+  "activation": {
+    "windows": {
+      "mode": "oem",
+      "productKey": "",
+      "kmsServer": "",
+      "kmsPort": "1688"
+    },
+    "office": {
+      "mode": "none",
+      "productKey": "",
+      "kmsServer": ""
+    }
+  },
+  "unattend": {
+    "bypassWin11Checks": true,
+    "bypassMicrosoftAccount": true,
+    "skipOobe": true,
+    "skipWirelessSetup": true,
+    "autoSelectEdition": true,
+    "dualKeyboardEnUs": false,
+    "skipProductKeyPrompt": true,
+    "uiLanguage": "en-US",
+    "timeZone": "UTC",
+    "computerName": "",
+    "accountMode": "ask-local",
+    "username": "Admin",
+    "password": "",
+    "autoLogon": true,
+    "autoLogonCount": 1,
+    "partitionMode": "interactive",
+    "cDriveGb": 120
+  },
+  "tweaks": {
+    "classicContextMenu": true,
+    "darkMode": true,
+    "showFileExtensions": true,
+    "showHiddenFiles": false,
+    "openExplorerToThisPc": true,
+    "showDesktopIcons": true,
+    "disableTelemetry": true,
+    "disableBingSearch": true,
+    "disableHibernation": true,
+    "disableFastStartup": false,
+    "disableMouseAccel": false,
+    "cleanupInstallers": true,
+    "powerPlan": "high",
+    "dnsProvider": "adguard",
+    "deferFeatureUpdates": true,
+    "wallpaperPath": ""
+  },
+  "customRegFiles": [],
+  "customScripts": {
+    "setupComplete": "",
+    "firstLogon": ""
+  }
+}

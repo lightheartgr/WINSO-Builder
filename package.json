@@ -1,0 +1,14 @@
+{
+  "name": "winso-builder",
+  "version": "1.0.0",
+  "description": "WINSO Builder — Windows 10 & 11 Custom ISO Builder & Automation Studio (DISM, Unattend, Offline Debloat, Scoop, Craft Apps, WinRust, Ventoy Repo)",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "build:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File setup/Build-Setup.ps1"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

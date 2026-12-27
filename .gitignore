@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Runtime data, caches, builds, ISOs & logs
+builds/
+downloaded-isos/
+exported-drivers/
+github-cache/
+scoop-cache/
+wifi-profiles/
+WINSO_Repo/
+test-vms/
+logs/
+*.iso
+*.esd
+*.wim
+*.swm
+*.vmdk
+*.vmx
+*.log
+
+# User personal saved profiles & session state
+profiles/_last-session.json
+profiles/_meta.json
+profiles/Default.json
+
+# Setup build outputs & embedded payloads (published as GitHub Release assets)
+setup/bin/
+setup/obj/
+setup/publish/
+setup/stage/
+setup/payload.zip
+dist/
+
+# Compiled executables (rebuilt during setup/release)
+WINSOBuilder.exe
+launcher/WinForgeDialog.exe
+WINSOBuilder-Setup.exe
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/

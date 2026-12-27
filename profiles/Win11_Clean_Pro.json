@@ -1,0 +1,209 @@
+{
+  "iso": {
+    "sourcePath": "",
+    "outputPath": "",
+    "workDir": "",
+    "volumeLabel": "WINSO_WIN11_PRO",
+    "editionIndex": 1,
+    "compression": "max",
+    "keepSingleIndex": true,
+    "skipBootPrompt": true,
+    "cleanWorkDir": true
+  },
+  "debloat": {
+    "removeOneDrive": true,
+    "disableCopilot": true,
+    "disableRecall": true,
+    "disableWidgets": true,
+    "disableConsumerFeatures": true,
+    "disableStartAds": true,
+    "disableTelemetryTasks": true,
+    "cleanWin11AiUi": true,
+    "edgeDebloat": true,
+    "removeEdgeBrowser": false,
+    "cleanContextMenu": true,
+    "dismResetBase": true,
+    "disableXboxNonGaming": true,
+    "extraPrivacyInput": true,
+    "appxPackages": [
+      "Microsoft.BingNews",
+      "Microsoft.BingWeather",
+      "Microsoft.BingSearch",
+      "Clipchamp.Clipchamp",
+      "Microsoft.549981C3F5F10",
+      "Microsoft.Copilot",
+      "MicrosoftWindows.Client.WebExperience",
+      "Microsoft.WindowsFeedbackHub",
+      "Microsoft.GetHelp",
+      "Microsoft.Getstarted",
+      "Microsoft.MicrosoftSolitaireCollection",
+      "Microsoft.MicrosoftOfficeHub",
+      "Microsoft.PowerAutomateDesktop",
+      "Microsoft.OutlookForWindows",
+      "MicrosoftTeams",
+      "MSTeams",
+      "Microsoft.People",
+      "Microsoft.SkypeApp",
+      "Microsoft.WindowsMaps",
+      "Microsoft.ZuneVideo",
+      "Microsoft.Windows.DevHome",
+      "MicrosoftCorporationII.MicrosoftFamily",
+      "Microsoft.MixedReality.Portal",
+      "Microsoft.Microsoft3DViewer",
+      "Microsoft.MSPaint",
+      "Microsoft.Wallet"
+    ],
+    "customAppxPatterns": [],
+    "capabilities": [
+      "App.StepsRecorder",
+      "Browser.InternetExplorer",
+      "Microsoft.Windows.WordPad"
+    ]
+  },
+  "features": {
+    "enable": [
+      "NetFx3"
+    ]
+  },
+  "scoop": {
+    "apps": [
+      {
+        "name": "7zip",
+        "version": "",
+        "bucket": "main",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Main/master/bucket/7zip.json",
+        "description": "A multi-format file archiver with high compression ratios"
+      },
+      {
+        "name": "vlc",
+        "version": "",
+        "bucket": "extras",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/vlc.json",
+        "description": "Free and open source cross-platform multimedia player"
+      },
+      {
+        "name": "notepadplusplus",
+        "version": "",
+        "bucket": "extras",
+        "isOfficialBucket": true,
+        "manifestUrl": "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/notepadplusplus.json",
+        "description": "Free source code editor and Notepad replacement"
+      }
+    ],
+    "bundleOfflineCache": true,
+    "createUpdateShortcut": true,
+    "installGlobal": false
+  },
+  "installers": [],
+  "office": {
+    "enabled": false,
+    "setupFolder": "",
+    "productId": "ProPlus2024Volume",
+    "channel": "PerpetualVL2024",
+    "language": "en-us",
+    "arch": "64",
+    "excludeApps": [
+      "Publisher",
+      "Lync",
+      "Groove",
+      "OneDrive",
+      "Teams"
+    ]
+  },
+  "drivers": [],
+  "extraCopies": [],
+  "wingetPackages": [],
+  "defaultApps": {
+    "browser": "chrome",
+    "pdf": "keep",
+    "media": "vlc",
+    "images": "photoviewer",
+    "text": "notepadpp",
+    "archives": "7zip",
+    "customEntries": []
+  },
+  "taskbar": {
+    "enabled": true,
+    "replaceExisting": true,
+    "alignLeft": true,
+    "hideTaskView": true,
+    "hideChat": true,
+    "hideWidgets": true,
+    "endTaskOnTaskbar": true,
+    "showClockSeconds": false,
+    "searchMode": "icon",
+    "start2BinPath": "",
+    "pins": [
+      {
+        "name": "File Explorer",
+        "type": "desktop",
+        "target": "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\File Explorer.lnk"
+      },
+      {
+        "name": "Google Chrome",
+        "type": "desktop",
+        "target": "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Google Chrome.lnk"
+      },
+      {
+        "name": "Windows Terminal",
+        "type": "uwp",
+        "target": "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"
+      }
+    ]
+  },
+  "activation": {
+    "windows": {
+      "mode": "oem",
+      "productKey": "",
+      "kmsServer": "",
+      "kmsPort": "1688"
+    },
+    "office": {
+      "mode": "none",
+      "productKey": "",
+      "kmsServer": ""
+    }
+  },
+  "unattend": {
+    "bypassWin11Checks": true,
+    "bypassMicrosoftAccount": true,
+    "skipOobe": true,
+    "skipWirelessSetup": true,
+    "autoSelectEdition": true,
+    "dualKeyboardEnUs": false,
+    "skipProductKeyPrompt": true,
+    "uiLanguage": "en-US",
+    "timeZone": "UTC",
+    "computerName": "",
+    "accountMode": "ask-local",
+    "username": "Admin",
+    "password": "",
+    "autoLogon": true,
+    "autoLogonCount": 1,
+    "partitionMode": "interactive",
+    "cDriveGb": 120
+  },
+  "tweaks": {
+    "classicContextMenu": true,
+    "darkMode": true,
+    "showFileExtensions": true,
+    "showHiddenFiles": false,
+    "openExplorerToThisPc": true,
+    "showDesktopIcons": true,
+    "disableTelemetry": true,
+    "disableBingSearch": true,
+    "disableHibernation": false,
+    "disableFastStartup": false,
+    "disableMouseAccel": false,
+    "cleanupInstallers": true,
+    "powerPlan": "balanced",
+    "wallpaperPath": ""
+  },
+  "customRegFiles": [],
+  "customScripts": {
+    "setupComplete": "",
+    "firstLogon": ""
+  }
+}

@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WINSO Builder — Windows 10 &amp; 11 Custom ISO Builder</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">WS</div>
+        <div>
+          <h1>WINSO Builder</h1>
+          <span class="brand-sub">Windows 10 / 11 ISO Engine</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="navList">
+        <button class="nav-item active" data-tab="iso">
+          <span class="nav-num">01</span>
+          <span>Source ISO &amp; Edition</span>
+        </button>
+        <button class="nav-item" data-tab="debloat">
+          <span class="nav-num">02</span>
+          <span>Removal &amp; Debloat</span>
+        </button>
+        <button class="nav-item" data-tab="apps">
+          <span class="nav-num">03</span>
+          <span>Scoop, K-Lite, WinRAR &amp; Apps</span>
+        </button>
+        <button class="nav-item" data-tab="github">
+          <span class="nav-num">04</span>
+          <span>Craft Apps &amp; GitHub Store</span>
+        </button>
+        <button class="nav-item" data-tab="lowram">
+          <span class="nav-num">05</span>
+          <span>Low-RAM PCs &amp; Rust Mode</span>
+        </button>
+        <button class="nav-item" data-tab="defaults">
+          <span class="nav-num">06</span>
+          <span>Default Apps</span>
+        </button>
+        <button class="nav-item" data-tab="taskbar">
+          <span class="nav-num">07</span>
+          <span>Taskbar &amp; Pins</span>
+        </button>
+        <button class="nav-item" data-tab="activation">
+          <span class="nav-num">08</span>
+          <span>Activation (Win &amp; Office)</span>
+        </button>
+        <button class="nav-item" data-tab="tweaks">
+          <span class="nav-num">09</span>
+          <span>Unattend, Wi-Fi, Disks &amp; DNS</span>
+        </button>
+        <button class="nav-item" data-tab="build">
+          <span class="nav-num">10</span>
+          <span>Build, Batch &amp; USB</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sys-status" id="sysStatusBox">
+          <div class="status-row">
+            <span>Administrator</span>
+            <span class="pill pill-muted" id="pillAdmin">Checking...</span>
+          </div>
+          <div class="status-row">
+            <span>Windows ADK (oscdimg)</span>
+            <span class="pill pill-muted" id="pillOscdimg">Checking...</span>
+          </div>
+          <div class="status-row">
+            <span>DISM Engine</span>
+            <span class="pill pill-muted" id="pillDism">Checking...</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h2 id="pageTitle">01. Source ISO &amp; Windows Edition</h2>
+          <p id="pageDesc">Select an original Windows 10/11 ISO, inspect its available editions, and configure the output.</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="pill pill-ok" id="autoSaveBadge" title="Changes are NOT saved automatically — click Save to keep them">&#10003; Saved</span>
+          <div class="profile-controls">
+            <select id="profileSelect" class="input-compact">
+              <option value="">— Settings Profile —</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="btnLoadProfile" title="Load Profile">Load</button>
+            <button class="btn btn-primary btn-sm" id="btnSaveProfile" title="Save current settings">&#128190; Save</button>
+            <button class="btn btn-secondary btn-sm" id="btnManageProfiles" title="Manage Profiles, Backup &amp; Restore">&#9881; Profiles</button>
+          </div>
+          <button class="btn btn-primary" id="btnQuickBuild">Go to Build &rarr;</button>
+        </div>
+      </header>
+
+      <div class="wizard-progress-strip">
+        <div class="wizard-progress-meta">
+          <span id="wizardStepBadge">Step 1 of 10</span>
+          <span id="wizardLiveSummary" class="wizard-live-summary"></span>
+          <span id="wizardPercent">10%</span>
+        </div>
+        <div class="wizard-track">
+          <div class="wizard-fill" id="wizardProgressFill" style="width: 10%"></div>
+        </div>
+      </div>
+
+      <div class="admin-banner hidden" id="adminBanner">
+        <strong>Warning:</strong> The app is not running as <strong>Administrator</strong>. Previewing and saving profiles work normally, but for <strong>Inspect ISO / DISM Build</strong> close this window and launch <code>WINSOBuilder.exe</code>.
+      </div>
+
+      <main class="content-scroll">
+        <!-- TAB 1: ISO & EDITION -->
+        <section class="tab-panel active" id="tab-iso">
+          <div class="card">
+            <div class="card-header">
+              <h3>Select Source Windows ISO</h3>
+              <span class="badge">BIOS + UEFI Dual Boot</span>
+            </div>
+            <div class="form-row">
+              <label>Source ISO File (Windows 10 / 11)</label>
+              <div class="input-group">
+                <input type="text" id="isoSourcePath" placeholder="e.g. D:\ISOs\Win11_24H2_English_x64.iso" />
+                <button class="btn btn-secondary" id="btnBrowseSourceIso">Browse ISO...</button>
+                <button class="btn btn-secondary" id="btnToggleWinDownloader" type="button">&#11015; Download from Microsoft</button>
+                <button class="btn btn-primary" id="btnInspectIso">Inspect ISO</button>
+              </div>
+            </div>
+
+            <!-- OFFICIAL MICROSOFT WINDOWS ISO DOWNLOADER -->
+            <div id="winDownloaderBox" class="inspect-box hidden">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                  <h4>Official Windows ISO Download Directly from Microsoft CDN</h4>
+                  <p class="hint" style="margin:2px 0 0;">Downloads the authentic ESD from Microsoft with SHA-1 verification and automatically converts it into a bootable BIOS+UEFI ISO via DISM &amp; oscdimg.</p>
+                </div>
+                <span class="badge" id="winDlBuildBadge">Microsoft Official</span>
+              </div>
+
+              <div class="grid-2">
+                <div class="form-row">
+                  <label>Windows Edition (Official Consumer &amp; IoT LTSC)</label>
+                  <select id="winDlVersion">
+                    <option value="win11">Windows 11 (24H2 Consumer — Home / Pro / Edu)</option>
+                    <option value="win11-iot">Windows 11 IoT Enterprise LTSC 2024 (Official Eval ISO)</option>
+                    <option value="win10">Windows 10 (22H2 Consumer — Home / Pro / Edu)</option>
+                    <option value="win10-ltsc">Windows 10 Enterprise / IoT LTSC 2021 (Official Eval ISO)</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Architecture</label>
+                  <select id="winDlArch">
+                    <option value="x64">64-bit (x64 — Recommended)</option>
+                    <option value="x86">32-bit (x86)</option>
+                    <option value="arm64">ARM64</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-2 mt-12">
+                <div class="form-row">
+                  <label>Windows Language</label>
+                  <select id="winDlLang"><option value="">Loading Microsoft catalog...</option></select>
+                </div>
+                <div class="form-row">
+                  <label>ISO Save Folder</label>
+                  <div class="input-group">
+                    <input type="text" id="winDlSaveDir" placeholder="D:\projects\winforge-studio\downloaded-isos" />
+                    <button class="btn btn-secondary btn-sm" id="btnBrowseWinDlDir" type="button">Folder...</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="winDlItemInfo" class="hint mt-12"></div>
+
+              <div class="btn-group mt-12">
+                <button class="btn btn-primary" id="btnStartWinDownload" type="button">&#11015; Download &amp; Convert to Bootable ISO</button>
+                <button class="btn btn-danger hidden" id="btnCancelWinDownload" type="button">Cancel Download</button>
+                <a class="btn btn-ghost btn-sm" href="https://www.microsoft.com/en-us/evalcenter/evaluate-windows-11-enterprise" target="_blank" rel="noreferrer">Win 11 LTSC / Enterprise Eval &nearr;</a>
+                <a class="btn btn-ghost btn-sm" href="https://uupdump.net/" target="_blank" rel="noreferrer">Older / Insider Builds (UUP dump) &nearr;</a>
+              </div>
+
+              <div id="winDlProgressWrap" class="build-progress-box hidden mt-12">
+                <div class="progress-head">
+                  <strong id="winDlProgressMsg">Preparing...</strong>
+                  <span id="winDlProgressPct">0%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-bar" id="winDlProgressBar" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="isoInspectResult" class="inspect-box hidden">
+              <div class="inspect-meta" id="isoInspectMeta"></div>
+              <label class="mt-12">Select Windows Edition (Edition Index):</label>
+              <div class="edition-grid" id="editionGrid"></div>
+            </div>
+
+            <div class="grid-2 mt-16">
+              <div class="form-row">
+                <label>Manual Index Number (if Inspect was not run)</label>
+                <input type="number" id="isoEditionIndex" min="1" value="1" />
+              </div>
+              <div class="form-row">
+                <label>Volume Label</label>
+                <input type="text" id="isoVolumeLabel" value="WINSO_BUILDER" maxlength="32" />
+              </div>
+            </div>
+          </div>
+
+          <!-- SMART UNIVERSAL AUTO-PROFILE BY HARDWARE -->
+          <div class="card scoop-card">
+            <div class="card-header">
+              <div>
+                <h3>Smart Universal ISO — Automatic Profile Switching by Hardware</h3>
+                <p class="hint" style="margin:4px 0 0;">Build <strong>ONE</strong> ISO/USB and during setup it automatically detects RAM, CPU, Laptop/Desktop &amp; SSD and applies the right profile (e.g. <code>LowRAM_Rust_Win11</code> vs <code>Win11_Clean_Pro</code>)!</p>
+              </div>
+              <label class="inline-switch">
+                <input type="checkbox" id="smartUniversalEnabled" checked />
+                <span>Enable Smart Auto-Profile</span>
+              </label>
+            </div>
+            <div id="smartUniversalFields">
+              <div class="grid-2">
+                <div class="form-row">
+                  <label>Profile for Low-End PC (e.g. LowRAM_Rust_Win11 — WinRust + Rust Apps + Brave RAM-Saver)</label>
+                  <select id="smartLowProfile"></select>
+                </div>
+                <div class="form-row">
+                  <label>Profile for High-End PC / Workstation (e.g. Win11_Clean_Pro — Full UI &amp; Apps)</label>
+                  <select id="smartHighProfile"></select>
+                </div>
+              </div>
+              <div class="grid-2 mt-12">
+                <div class="form-row">
+                  <label>Tier 1 (Low-End PC &rarr; WinRust + Strip All): RAM Limit</label>
+                  <select id="smartRamLimit">
+                    <option value="4">&le; 4 GB RAM (Very old PCs only)</option>
+                    <option value="8" selected>&le; 8 GB RAM (Recommended — Low-end PCs &amp; Laptops)</option>
+                    <option value="12">&le; 12 GB RAM</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Tier 1 (Low-End PC &rarr; WinRust): CPU Threads Limit (+ Celeron/Pentium/Atom)</label>
+                  <select id="smartCpuLimit">
+                    <option value="2">&le; 2 Threads (Dual-Core)</option>
+                    <option value="4" selected>&le; 4 Threads (Older Dual/Quad — Recommended)</option>
+                    <option value="6">&le; 6 Threads</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2 mt-12">
+                <div class="form-row">
+                  <label>Tier 3 (High-End PC / Workstation &rarr; Full UI): Minimum RAM</label>
+                  <select id="smartHighRamMin">
+                    <option value="12" selected>&ge; 12 GB RAM (Mid-tier = in between)</option>
+                    <option value="16">&ge; 16 GB RAM (Mid-tier = 8–12 GB)</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Tier 3 (High-End PC): Minimum CPU Threads</label>
+                  <select id="smartHighCpuMin">
+                    <option value="6" selected>&ge; 6 Threads (i5/Ryzen 5+)</option>
+                    <option value="8">&ge; 8 Threads (Quad HT / 6–8 Core+)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="info-banner mt-12" style="margin-bottom:0;">
+                <strong>How automatic selection works (3 Tiers):</strong>
+                <strong>Tier 1 (Low-End PC / Celeron / Pentium / &le; RAM or &le; Threads)</strong> &rarr; WinRust + strip heavy components + Brave RAM-Saver &middot;
+                <strong>Tier 2 (Mid-Range PC)</strong> &rarr; Clean Windows + Brave RAM-Saver + SvcHost Merge &middot;
+                <strong>Tier 3 (High-End PC / Gaming GPU)</strong> &rarr; Full Windows UI, High Performance &amp; Gaming Runtimes!
+              </div>
+              <div class="toggle-grid mt-12">
+                <label class="toggle-card">
+                  <input type="checkbox" id="smartAutoLaptopDesktop" checked />
+                  <div>
+                    <strong>Automatic Laptop vs Desktop Tuning</strong>
+                    <span>Laptop (battery) &rarr; Balanced + Hibernation ON &middot; Desktop &rarr; High Performance + Hibernation OFF.</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="smartAutoSmallSsd" checked />
+                  <div>
+                    <strong>Automatic CompactOS on Small Drives (<code>C:\ &le; 150 GB</code>)</strong>
+                    <span>Automatically saves 2–4 GB of disk space only when the PC has a small SSD.</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Output &amp; Compression Settings</h3>
+            </div>
+            <div class="form-row">
+              <label>Output File (Output ISO)</label>
+              <div class="input-group">
+                <input type="text" id="isoOutputPath" placeholder="C:\Users\...\Desktop\Win11-64bit-En-WINSO.iso" />
+                <button class="btn btn-secondary" id="btnBrowseOutputIso">Choose location...</button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-row">
+                <label>Temporary Working Directory (Requires ~20 GB free)</label>
+                <div class="input-group">
+                  <input type="text" id="isoWorkDir" placeholder="C:\WINSO_Work" />
+                  <button class="btn btn-secondary" id="btnBrowseWorkDir">Folder...</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>Image Compression (WIM / ESD)</label>
+                <select id="isoCompression">
+                  <option value="max">LZX Max — install.wim (Fast &amp; good compression — Recommended)</option>
+                  <option value="recovery">LZMS Solid — install.esd (Smallest ISO size, slower build)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="toggle-grid mt-12">
+              <label class="toggle-card">
+                <input type="checkbox" id="isoKeepSingleIndex" checked />
+                <div>
+                  <strong>Keep Selected Edition Only</strong>
+                  <span>Exports only the chosen index (e.g. Pro only) for a smaller, faster ISO.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="isoSkipBootPrompt" checked />
+                <div>
+                  <strong>Skip "Press any key to boot" (UEFI)</strong>
+                  <span>Uses <code>efisys_noprompt.bin</code> to boot straight into Windows Setup.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="isoCleanWorkDir" checked />
+                <div>
+                  <strong>Clean Up Temporary Folder After Build</strong>
+                  <span>Automatically removes temporary working files once the final ISO is created.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: DEBLOAT & REMOVE -->
+        <section class="tab-panel" id="tab-debloat">
+          <div class="card">
+            <div class="card-header">
+              <h3>System Cleanup &amp; Bloat Removal</h3>
+              <div class="btn-group">
+                <button class="btn btn-ghost btn-sm" data-preset="light">Preset: Light</button>
+                <button class="btn btn-primary btn-sm" data-preset="balanced">Preset: Balanced Pro</button>
+                <button class="btn btn-ghost btn-sm" data-preset="aggressive">Preset: Aggressive</button>
+                <button class="btn btn-ghost btn-sm" data-preset="none">Clear</button>
+              </div>
+            </div>
+            <div class="toggle-grid">
+              <label class="toggle-card">
+                <input type="checkbox" id="debRemoveOneDrive" checked />
+                <div>
+                  <strong>Remove OneDrive</strong>
+                  <span>Deletes OneDriveSetup.exe from the image and blocks automatic installation.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debDisableCopilot" checked />
+                <div>
+                  <strong>Disable Windows Copilot</strong>
+                  <span>Disables Copilot via Group Policy in the offline registry.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debDisableRecall" checked />
+                <div>
+                  <strong>Disable Windows Recall (AI)</strong>
+                  <span>Disables AI Recall snapshot capture on Windows 11 24H2+.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debDisableWidgets" checked />
+                <div>
+                  <strong>Disable Widgets / News</strong>
+                  <span>Removes the Widgets panel &amp; News and Interests from the taskbar.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debDisableConsumer" checked />
+                <div>
+                  <strong>Block Automatic Sponsored Apps</strong>
+                  <span>Prevents Windows from silently downloading Candy Crush, TikTok, Spotify, etc. on first boot.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debDisableStartAds" checked />
+                <div>
+                  <strong>Remove Start Menu Suggestions &amp; Ads</strong>
+                  <span>Disables all ContentDeliveryManager entries and suggested app promotions.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debTelemetryTasks" checked />
+                <div>
+                  <strong>Disable Telemetry Scheduled Tasks (CompatTelRunner)</strong>
+                  <span>Disables CEIP / Appraiser / Feedback background tasks that spike CPU &amp; disk usage to 30–100%.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debWin11AiUi" checked />
+                <div>
+                  <strong>Clean Win11 24H2/25H2 AI &amp; UI Bloat</strong>
+                  <span>Disables Click to Do, Paint/Notepad AI, Settings Home Ads, Lock Screen Spotlight, Explorer Gallery &amp; Start Recommended.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debEdgeDebloat" checked />
+                <div>
+                  <strong>Full Microsoft Edge Debloat (Keeps WebView2)</strong>
+                  <span>Disables Sidebar, Copilot, Shopping, Collections, Startup Boost, Background Mode &amp; First-Run Wizard.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debRemoveEdge" />
+                <div>
+                  <strong>Remove Microsoft Edge Browser (Keeps WebView2)</strong>
+                  <span>Uninstalls the Edge browser (useful if you chose Brave/Chrome/Firefox — leaves WebView2 untouched).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debCleanContextMenu" checked />
+                <div>
+                  <strong>Clean Right-Click Context Menu</strong>
+                  <span>Removes clutter items like "Ask Copilot", "Edit with Clipchamp", "Share", "Cast to Device", "Give access", and "Include in library".</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debDismResetBase" />
+                <div>
+                  <strong><code>DISM /StartComponentCleanup /ResetBase</code> (Smaller ISO)</strong>
+                  <span>Cleans superseded WinSxS components offline — reduces ISO &amp; SSD footprint by ~1–2 GB (adds a few minutes to build).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debXboxNonGaming" checked />
+                <div>
+                  <strong>Disable Xbox Services on Non-Gaming PCs (Smart)</strong>
+                  <span>Disables the 4 Xbox background services ONLY when no dedicated gaming GPU (NVIDIA/AMD/Arc) is detected.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="debExtraPrivacy" checked />
+                <div>
+                  <strong>Extra Privacy &amp; Input Telemetry Off</strong>
+                  <span>Disables Typing/Inking telemetry, App Launch Tracking, Clipboard Cloud Sync &amp; Suggested Actions.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Built-in Apps (Provisioned Appx Packages)</h3>
+              <input type="text" id="appxSearch" class="input-compact" placeholder="Search package..." />
+            </div>
+            <p class="hint">Checked apps will be permanently removed from <code>install.wim</code> before installation.</p>
+            <div class="checkbox-matrix" id="appxList"></div>
+            <div class="form-row mt-16">
+              <label>Additional custom Appx package names to remove (one per line, e.g. <code>Microsoft.Bing*</code>)</label>
+              <textarea id="customAppxPatterns" rows="2" placeholder="e.g. Microsoft.XboxGamingOverlay"></textarea>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h3>Remove Windows Capabilities</h3></div>
+              <div class="checkbox-stack" id="capabilitiesList"></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3>Enable Useful Features (Offline)</h3></div>
+              <div class="checkbox-stack" id="featuresEnableList"></div>
+            </div>
+          </div>
+
+          <!-- IoT LTSC & FULL COMPATIBILITY PACK -->
+          <div class="card scoop-card">
+            <div class="card-header">
+              <div>
+                <h3>Full Compatibility Pack for IoT LTSC &amp; All Windows Editions (Store, Runtimes, Codecs &amp; Gaming)</h3>
+                <p class="hint" style="margin:4px 0 0;">Installs everything missing from <strong>Windows 10/11 IoT LTSC</strong> (and ensures 100% compatibility for all apps &amp; games on any ISO).</p>
+              </div>
+              <label class="inline-switch">
+                <input type="checkbox" id="iotCompatEnabled" checked />
+                <span>Enable Full Compatibility Pack</span>
+              </label>
+            </div>
+            <div id="iotCompatFields">
+              <div class="form-row mb-12">
+                <label>When to Run the Compatibility Pack</label>
+                <select id="iotCompatMode">
+                  <option value="always" selected>Always (On every ISO — plus automatic Store/WinGet when IoT LTSC is detected)</option>
+                  <option value="auto-ltsc">Only when Windows 10/11 IoT or LTSC is detected</option>
+                </select>
+              </div>
+              <div class="toggle-grid">
+                <label class="toggle-card">
+                  <input type="checkbox" id="iotInstallMsStore" checked />
+                  <div>
+                    <strong>Install Microsoft Store &amp; WinGet on IoT LTSC</strong>
+                    <span>Installs official VCLibs + UI.Xaml + App Installer (<code>winget</code>) and enables Microsoft Store (<code>wsreset -i</code>).</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="iotInstallRuntimes" checked />
+                  <div>
+                    <strong>All Runtimes (VC++ 2010–2022, DirectX, WebView2, .NET 8/10)</strong>
+                    <span>Ensures ALL applications (Office, Discord, Steam, WinPulse) &amp; games run without missing DLL errors.</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="iotInstallMediaExt" checked />
+                  <div>
+                    <strong>Media &amp; GPU Codecs (AV1, VP9, WebP, HEIF, OpenGL/Vulkan)</strong>
+                    <span>Official Microsoft extensions for modern video, image formats &amp; GPU acceleration.</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="iotInstallEssentials" checked />
+                  <div>
+                    <strong>Restore Essential Apps on LTSC</strong>
+                    <span>Calculator, Snipping Tool &amp; Windows Terminal (omitted from stock IoT LTSC).</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="iotInstallGaming" checked />
+                  <div>
+                    <strong>Automatic Gaming Support on IoT LTSC (if NVIDIA/AMD/Arc detected)</strong>
+                    <span>Installs Xbox App &amp; Gaming Services only when the PC has a dedicated gaming GPU.</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="iotGreekLangPack" checked />
+                  <div>
+                    <strong>Greek Language Pack (<code>el-GR</code>) on English IoT LTSC</strong>
+                    <span>Automatically installs Greek via <code>Install-Language el-GR</code> on English Win11 IoT LTSC editions.</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: APPS, SCOOP, OFFICE & DRIVERS -->
+        <section class="tab-panel" id="tab-apps">
+          <!-- VENTOY SHARED REPO (PRE-CACHED DELTA UPDATES) -->
+          <div class="card scoop-card">
+            <div class="card-header">
+              <div>
+                <h3>Ventoy Shared App Repository (<code>WINSO_Repo</code> — Delta Updates Only)</h3>
+                <p class="hint" style="margin:4px 0 0;">Stores all apps (Scoop, GitHub/Craft, WinRust, WinPulse, .exe/.msi, WinRAR key) in one folder in advance — downloads <strong>ONLY</strong> updated versions, and the ISO auto-detects it on your Ventoy USB!</p>
+              </div>
+              <span class="badge" id="ventoyRepoBadge">WINSO_Repo: 0 MB</span>
+            </div>
+            <div class="grid-2">
+              <div class="form-row">
+                <label>Local App Repository Folder (or directly on Ventoy USB, e.g. <code>E:\WINSO_Repo</code>)</label>
+                <div class="input-group">
+                  <input type="text" id="ventoyRepoLocalDir" placeholder="D:\projects\winforge-studio\WINSO_Repo" />
+                  <button class="btn btn-secondary btn-sm" id="btnBrowseVentoyRepo" type="button">Folder...</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>Folder Name at Root of Ventoy USB</label>
+                <input type="text" id="ventoyRepoUsbFolder" value="WINSO_Repo" />
+              </div>
+            </div>
+            <div class="toggle-grid mt-12">
+              <label class="toggle-card">
+                <input type="checkbox" id="ventoyRepoEnabled" checked />
+                <div>
+                  <strong>Auto-Detect <code>?:\WINSO_Repo</code> from Ventoy USB During Setup</strong>
+                  <span>Automatically scans all drives (<code>D:..Z:</code>) and installs from the Ventoy USB (with online fallback if anything is missing).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="ventoyRepoKeepLight" checked />
+                <div>
+                  <strong>Keep ISO Lightweight (Do Not Embed GBs of Apps Inside the <code>.iso</code>)</strong>
+                  <span>Builds your ISO 3x faster &amp; lets you update apps in <code>WINSO_Repo</code> without rebuilding the ISO!</span>
+                </div>
+              </label>
+            </div>
+            <div class="btn-group mt-12">
+              <button class="btn btn-primary" id="btnSyncVentoyRepo" type="button">&#128260; Check &amp; Download ONLY New Updates to WINSO_Repo</button>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshVentoyRepoStatus" type="button">Refresh Status</button>
+            </div>
+            <div id="ventoyRepoReport" class="hint mt-12"></div>
+          </div>
+
+          <!-- SCOOP LIVE SEARCH & AUTO-INSTALL -->
+          <div class="card scoop-card">
+            <div class="card-header">
+              <div>
+                <h3>Search &amp; Auto-Install Applications (Scoop)</h3>
+                <p class="hint" style="margin:4px 0 0;">Search official Scoop buckets, pre-download packages automatically, and keep everything easily updatable with <code>scoop update *</code>.</p>
+              </div>
+              <span class="badge" id="scoopCacheBadge">Cache: 0 MB</span>
+            </div>
+
+            <div class="scoop-search-bar">
+              <input type="text" id="scoopSearchInput" placeholder="Search app (e.g. chrome, vlc, vscode, 7zip, notepad, obs, python)..." />
+              <select id="scoopBucketFilter" class="input-compact">
+                <option value="all">All Buckets</option>
+                <option value="main">main (CLI &amp; Tools)</option>
+                <option value="extras">extras (Desktop Apps)</option>
+                <option value="nonportable">nonportable (Installers)</option>
+                <option value="versions">versions (Beta/Alt)</option>
+                <option value="games">games</option>
+                <option value="nerd-fonts">nerd-fonts</option>
+              </select>
+              <label class="inline-switch" style="font-size:12px;">
+                <input type="checkbox" id="scoopOfficialOnly" checked />
+                <span>Official Only</span>
+              </label>
+              <button class="btn btn-primary" id="btnScoopSearch">Search</button>
+            </div>
+
+            <div class="mt-12">
+              <label class="scoop-sub-label">Popular Apps (Quick Add):</label>
+              <div class="pin-presets" id="scoopPopularChips"></div>
+            </div>
+
+            <div id="scoopResultsWrap" class="hidden mt-12">
+              <div class="card-header" style="margin-bottom:8px;">
+                <h4 id="scoopResultsTitle">Scoop Search Results</h4>
+                <button class="btn btn-ghost btn-sm" id="btnClearScoopResults">Close Results</button>
+              </div>
+              <div id="scoopResultsGrid" class="scoop-results-grid"></div>
+            </div>
+
+            <div class="scoop-queue-box mt-16">
+              <div class="card-header" style="margin-bottom:10px;">
+                <h4>Selected Scoop Apps (<span id="scoopSelectedCount">0</span>)</h4>
+                <div class="btn-group">
+                  <button class="btn btn-primary btn-sm" id="btnScoopDownloadNow">Download Selected to Cache Now</button>
+                  <button class="btn btn-ghost btn-sm" id="btnScoopClearCache">Clear Cache</button>
+                </div>
+              </div>
+              <div id="scoopSelectedList" class="dynamic-list"></div>
+              <div class="empty-state" id="scoopSelectedEmpty">No Scoop apps selected yet. Search above or click one of the popular apps.</div>
+
+              <div class="toggle-grid mt-12">
+                <label class="toggle-card">
+                  <input type="checkbox" id="scoopBundleOffline" checked />
+                  <div>
+                    <strong>Auto-Download &amp; Embed in ISO (Offline Cache)</strong>
+                    <span>Downloads packages into <code>scoop-cache</code> and bundles them inside the ISO for instant offline installation.</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="scoopUpdateShortcut" checked />
+                  <div>
+                    <strong>Create "Update-Scoop-Apps.cmd" Shortcut on Desktop</strong>
+                    <span>Allows 1-click updating of all Scoop apps (<code>scoop update *</code>).</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="scoopInstallGlobal" />
+                  <div>
+                    <strong>Install for All Users (<code>--global</code>)</strong>
+                    <span>Installs into <code>C:\ProgramData\scoop</code> instead of the current user profile.</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- WINPULSE INTEGRATION (CUSTOM UPDATER & CLEANER APP) -->
+          <div class="card scoop-card">
+            <div class="card-header">
+              <div>
+                <h3>WinPulse Integration (Custom Updater &amp; Maintenance App)</h3>
+                <p class="hint" style="margin:4px 0 0;">Automatically integrates <strong>WinPulse</strong> (from <code>D:\projects\WinPulse</code>) into <code>C:\Program Files\WinPulse</code> along with .NET 10 Desktop Runtime, shortcuts, and weekly update notifications (<code>--notify</code>).</p>
+              </div>
+              <label class="inline-switch">
+                <input type="checkbox" id="winPulseEnabled" checked />
+                <span>Include WinPulse</span>
+              </label>
+            </div>
+            <div id="winPulseFields">
+              <div class="form-row">
+                <label>WinPulse Application Folder (contains <code>WinPulse.exe</code>)</label>
+                <div class="input-group">
+                  <input type="text" id="winPulseSourceDir" placeholder="D:\projects\WinPulse\Setup\stage-app" />
+                  <button class="btn btn-secondary" id="btnBrowseWinPulse" type="button">Folder...</button>
+                </div>
+              </div>
+              <div class="toggle-grid mt-12">
+                <label class="toggle-card">
+                  <input type="checkbox" id="winPulseDotNet10" checked />
+                  <div>
+                    <strong>Auto-Install .NET 10 Desktop Runtime</strong>
+                    <span>Required to launch WinPulse on a fresh Windows install (via Winget / Microsoft installer).</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="winPulseDesktop" checked />
+                  <div>
+                    <strong>WinPulse Shortcuts in Start Menu &amp; Desktop</strong>
+                    <span>Creates shortcuts with the WinPulse icon and registers it in Windows Installed Apps.</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="winPulseWeeklyNotify" checked />
+                  <div>
+                    <strong>Weekly Update Notification (<code>--notify</code>)</strong>
+                    <span>Every Sunday at 12:00 (0 MB background RAM — checks for updates, notifies only if available, and exits).</span>
+                  </div>
+                </label>
+              </div>
+              <button class="btn btn-ghost btn-sm mt-12" type="button" id="btnPinWinPulseTaskbar">+ Pin WinPulse to Taskbar</button>
+            </div>
+          </div>
+
+          <!-- AUTO-UPDATE ALL APPS + K-LITE + WINRAR LICENSE -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Auto-Update All Apps on Install</h3>
+              <span class="badge">Always Up-To-Date</span>
+            </div>
+            <div class="toggle-grid">
+              <label class="toggle-card">
+                <input type="checkbox" id="autoUpdateScoop" checked />
+                <div>
+                  <strong>Auto-Update All Scoop Apps (<code>scoop update *</code>)</strong>
+                  <span>Updates all installed Scoop packages on first boot (even if the ISO was built earlier).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="autoUpdateWinget" checked />
+                <div>
+                  <strong>Auto-Update All Windows / Winget Apps</strong>
+                  <span>Runs <code>winget upgrade --all --silent</code> so every system app starts on its latest version.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="autoUpdateWeekly" />
+                <div>
+                  <strong>Weekly Automatic Upgrade (Task Scheduler)</strong>
+                  <span>Creates a silent scheduled task every Sunday to automatically update Scoop &amp; Winget apps.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- K-LITE CODEC PACK + MPC-HC -->
+            <div class="card">
+              <div class="card-header">
+                <h3>K-Lite Codec Pack + Media Player Classic (MPC-HC)</h3>
+                <label class="inline-switch">
+                  <input type="checkbox" id="kliteEnabled" />
+                  <span>Enable</span>
+                </label>
+              </div>
+              <div id="kliteFields" class="disabled-section">
+                <div class="grid-2">
+                  <div class="form-row">
+                    <label>Installation Method</label>
+                    <select id="kliteMode">
+                      <option value="winget">Automatic via Winget (Full K-Lite + MPC-HC)</option>
+                      <option value="offline">Offline .exe Installer (embed inside ISO)</option>
+                      <option value="mpchc-scoop">MPC-HC Fork Only via Scoop (Ultra-Light)</option>
+                    </select>
+                  </div>
+                  <div class="form-row" id="kliteEditionRow">
+                    <label>K-Lite Codec Pack Edition</label>
+                    <select id="kliteEdition">
+                      <option value="standard">Standard (with MPC-HC — Recommended)</option>
+                      <option value="full">Full (with MPC-HC + extra codecs)</option>
+                      <option value="mega">Mega (complete pack + VFW/ACM)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row hidden" id="kliteOfflineRow">
+                  <label>Offline K-Lite Installer (.exe)</label>
+                  <div class="input-group">
+                    <input type="text" id="kliteOfflinePath" placeholder="e.g. D:\Installers\K-Lite_Codec_Pack_Standard.exe" />
+                    <button class="btn btn-secondary" id="btnBrowseKliteExe">File...</button>
+                  </div>
+                </div>
+                <label class="inline-switch mt-12">
+                  <input type="checkbox" id="kliteSetDefault" checked />
+                  <span>Set MPC-HC as Default Media Player (.mp4, .mkv, .avi, .mp3)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- WINRAR AUTOMATIC LICENSE KEY -->
+            <div class="card">
+              <div class="card-header">
+                <h3>WinRAR — Automatic Activation via <code>rarreg.key</code></h3>
+              </div>
+              <p class="hint">Provide your own <code>rarreg.key</code> license file. It will be embedded in the ISO and automatically copied to the WinRAR installation folder (whether installed via Scoop or .exe).</p>
+              <div class="form-row">
+                <label>WinRAR License File (<code>rarreg.key</code>)</label>
+                <div class="input-group">
+                  <input type="text" id="winrarKeyPath" placeholder="e.g. D:\Licenses\rarreg.key" />
+                  <button class="btn btn-secondary" id="btnBrowseRarKey">Select rarreg.key...</button>
+                </div>
+              </div>
+              <button class="btn btn-ghost btn-sm mt-12" type="button" id="btnQuickAddWinRar">+ Add WinRAR to Scoop (extras/winrar)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Manual Offline Installers (.exe / .msi / .ps1 / .bat) — ($OEM$)</h3>
+              <button class="btn btn-secondary btn-sm" id="btnAddInstaller">+ Add File</button>
+            </div>
+            <p class="hint">All files are copied inside the ISO (<code>sources\$OEM$\$1\WinForge\Installers\</code>) and installed automatically offline!</p>
+            <div id="installersContainer" class="dynamic-list"></div>
+            <div class="empty-state" id="installersEmpty">No offline installers added yet. Click <strong>+ Add File</strong> to select .exe or .msi packages.</div>
+
+            <div class="silent-hints mt-16">
+              <strong>Common Silent Switches:</strong>
+              <span class="chip">MSI: <code>/qn /norestart</code></span>
+              <span class="chip">Inno Setup: <code>/VERYSILENT /NORESTART</code></span>
+              <span class="chip">NSIS / 7-Zip / Firefox / VLC / N++: <code>/S</code></span>
+              <span class="chip">Chrome: <code>/silent /install</code></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Office Suite: Microsoft Office (ODT Offline / Custom XML)</h3>
+                <p class="hint" style="margin:4px 0 0;">Configure <strong>Microsoft Office</strong> here — or try the lightweight pure-Rust <strong>Craft Office &amp; Creative Apps</strong> suite in <button type="button" class="btn btn-ghost btn-sm" id="btnJumpToCraft" style="padding:2px 8px;margin-left:4px;">Step 04: Craft Apps &rarr;</button></p>
+              </div>
+              <label class="inline-switch">
+                <input type="checkbox" id="officeEnabled" />
+                <span>Enable MS Office Installation</span>
+              </label>
+            </div>
+            <div id="officeFields" class="disabled-section">
+              <div class="form-row">
+                <label>Offline Office Folder (contains ODT <code>setup.exe</code> &amp; <code>Office\Data</code> folder)</label>
+                <div class="input-group">
+                  <input type="text" id="officeSetupFolder" placeholder="e.g. D:\Installers\Office2024_Offline" />
+                  <button class="btn btn-secondary" id="btnBrowseOfficeFolder">Folder...</button>
+                </div>
+              </div>
+              <div class="grid-3">
+                <div class="form-row">
+                  <label>Office Edition (Product ID)</label>
+                  <select id="officeProductId">
+                    <option value="ProPlus2024Volume">Office LTSC 2024 ProPlus (Volume)</option>
+                    <option value="ProPlus2021Volume">Office LTSC 2021 ProPlus (Volume)</option>
+                    <option value="O365ProPlusRetail">Microsoft 365 Apps for Enterprise</option>
+                    <option value="HomeBusiness2024Retail">Office 2024 Home &amp; Business</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Update Channel</label>
+                  <select id="officeChannel">
+                    <option value="PerpetualVL2024">PerpetualVL2024</option>
+                    <option value="PerpetualVL2021">PerpetualVL2021</option>
+                    <option value="Current">Current (Microsoft 365)</option>
+                    <option value="MonthlyEnterprise">MonthlyEnterprise</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>Office Language</label>
+                  <select id="officeLanguage">
+                    <option value="en-us">English (en-us)</option>
+                    <option value="el-gr">Greek (el-gr)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>Exclude Office Apps (checked apps will NOT be installed):</label>
+                <div class="chip-checks" id="officeExcludeApps">
+                  <label><input type="checkbox" value="Access" /> Access</label>
+                  <label><input type="checkbox" value="Publisher" checked /> Publisher</label>
+                  <label><input type="checkbox" value="Lync" checked /> Skype for Business</label>
+                  <label><input type="checkbox" value="Groove" checked /> OneDrive (Groove)</label>
+                  <label><input type="checkbox" value="OneDrive" checked /> OneDrive Desktop</label>
+                  <label><input type="checkbox" value="Teams" checked /> Teams</label>
+                  <label><input type="checkbox" value="OneNote" /> OneNote</label>
+                  <label><input type="checkbox" value="Outlook" /> Outlook</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Offline Drivers (.inf Folders)</h3>
+                <div class="btn-group">
+                  <button class="btn btn-primary btn-sm" id="btnClonePcDrivers" title="Exports all drivers from the current PC via DISM">Clone Drivers from This PC</button>
+                  <button class="btn btn-secondary btn-sm" id="btnAddDriver">+ Folder</button>
+                </div>
+              </div>
+              <p class="hint">Injected using <code>DISM /Add-Driver /Recurse</code> (with option for <code>boot.wim</code> for NVMe/RAID/Wi-Fi).</p>
+              <div id="driversContainer" class="dynamic-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Extra Files / Folders ($OEM$ &rarr; C:\)</h3>
+                <button class="btn btn-secondary btn-sm" id="btnAddExtraCopy">+ Add</button>
+              </div>
+              <p class="hint">Copy portable apps, scripts, or folders directly to <code>C:\...</code> on the new system.</p>
+              <div id="extraCopiesContainer" class="dynamic-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Optional Winget Packages (Online at First Logon)</h3>
+            </div>
+            <textarea id="wingetPackages" rows="2" placeholder="One Winget ID per line (optional), e.g.:&#10;7zip.7zip&#10;VideoLAN.VLC"></textarea>
+          </div>
+        </section>
+
+        <!-- TAB 4: CRAFT APPS & GITHUB RELEASES STORE -->
+        <section class="tab-panel" id="tab-github">
+          <div class="card scoop-card">
+            <div class="card-header">
+              <div>
+                <h3>Craft Apps Suite (Pure Rust — ArtCraft / storytold)</h3>
+                <p class="hint" style="margin:4px 0 0;">Choose 1-click packs (Office, Creative/Design, Video/Audio, Tools, or All) <strong>or</strong> pick any of the 18 Craft apps individually!</p>
+              </div>
+            </div>
+            <div class="btn-group mb-12">
+              <button class="btn btn-primary btn-sm" type="button" id="btnCraftAddLauncher">+ Craft Launcher</button>
+              <button class="btn btn-secondary btn-sm" type="button" id="btnCraftAddOfficePack">+ Craft Office (Word/Grid/Deck/Pdf)</button>
+              <button class="btn btn-secondary btn-sm" type="button" id="btnCraftAddCreativePack">+ Creative &amp; Design (Photo/Light/Vector/Design/Fig)</button>
+              <button class="btn btn-secondary btn-sm" type="button" id="btnCraftAddMediaPack">+ Video &amp; Audio (Film/Effect/Ani/Sound/Loop)</button>
+              <button class="btn btn-secondary btn-sm" type="button" id="btnCraftAddToolsPack">+ Tools (CAD/Font/Box)</button>
+              <button class="btn btn-ghost btn-sm" type="button" id="btnCraftAddAll">+ Full Suite (18)</button>
+            </div>
+            <div class="btn-group mb-12" id="craftCategoryFilter">
+              <button class="preview-tab-btn active" type="button" data-craftcat="all">All (18)</button>
+              <button class="preview-tab-btn" type="button" data-craftcat="Core Launcher">Launcher</button>
+              <button class="preview-tab-btn" type="button" data-craftcat="Craft Office (Rust)">Craft Office (4)</button>
+              <button class="preview-tab-btn" type="button" data-craftcat="Creative & Design (Rust)">Creative &amp; Design (5)</button>
+              <button class="preview-tab-btn" type="button" data-craftcat="Video & Audio (Rust)">Video &amp; Audio (5)</button>
+              <button class="preview-tab-btn" type="button" data-craftcat="Engineering & Tools (Rust)">Engineering &amp; Tools (3)</button>
+            </div>
+            <div class="craft-grid" id="craftAppsGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Search &amp; Add Any GitHub Release App</h3>
+              <span class="badge" id="ghCacheBadge">GitHub Cache: 0 MB</span>
+            </div>
+            <p class="hint">Search GitHub or paste an <code>owner/repo</code> (or URL) directly to auto-detect the Windows x64 <code>.msi</code> / <code>.exe</code> / <code>.zip</code> from the latest Release.</p>
+
+            <div class="grid-2 mb-12">
+              <div class="form-row">
+                <label>Direct Add from GitHub Repo (owner/repo or URL)</label>
+                <div class="input-group">
+                  <input type="text" id="ghDirectRepo" placeholder="e.g. localsend/localsend or https://github.com/storytold/craft-launcher" />
+                  <button class="btn btn-primary" id="btnGhResolveRepo">Check Release</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label>Search GitHub Repositories</label>
+                <div class="input-group">
+                  <input type="text" id="ghSearchInput" placeholder="e.g. rust windows pdf reader, localsend, notepad" />
+                  <button class="btn btn-secondary" id="btnGhSearch">Search</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="ghSearchResultsWrap" class="hidden mb-12">
+              <div class="card-header" style="margin-bottom:8px;">
+                <h4>GitHub Results</h4>
+                <button class="btn btn-ghost btn-sm" id="btnGhCloseResults">Close</button>
+              </div>
+              <div id="ghSearchResultsGrid" class="scoop-results-grid"></div>
+            </div>
+
+            <div class="scoop-queue-box">
+              <div class="card-header" style="margin-bottom:10px;">
+                <h4>Selected GitHub &amp; Craft Apps (<span id="ghSelectedCount">0</span>)</h4>
+                <div class="btn-group">
+                  <button class="btn btn-primary btn-sm" id="btnGhDownloadAll">Download Selected to Cache Now</button>
+                  <button class="btn btn-ghost btn-sm" id="btnGhClearCache">Clear Cache</button>
+                </div>
+              </div>
+              <div id="ghSelectedList" class="dynamic-list"></div>
+              <div class="empty-state" id="ghSelectedEmpty">No GitHub or Craft apps added yet.</div>
+
+              <label class="toggle-card mt-12">
+                <input type="checkbox" id="ghBundleOffline" checked />
+                <div>
+                  <strong>Auto-Download &amp; Embed GitHub/Craft Releases in ISO</strong>
+                  <span>When unchecked, always downloads the latest Release online during first boot.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: LOW-RAM / WEAK PC & RUST REPLACEMENTS -->
+        <section class="tab-panel" id="tab-lowram">
+          <div class="card scoop-card">
+            <div class="card-header">
+              <div>
+                <h3>Low-RAM / Older PC Mode (4 GB–8 GB RAM / Older CPUs)</h3>
+                <p class="hint" style="margin:4px 0 0;">Significantly lightens Windows, cuts RAM usage in <strong>Brave / Chrome / Edge</strong>, and installs <strong>WinRust</strong> &amp; pure-Rust apps — either always or <strong>automatically on low-RAM PCs only</strong>!</p>
+              </div>
+              <button class="btn btn-primary" type="button" id="btnApplyLowRamPreset">&#9889; Full Low-RAM + WinRust + Brave Preset</button>
+            </div>
+
+            <div class="grid-2 mb-12">
+              <div class="form-row">
+                <label>Low-RAM Mode &amp; WinRust Activation Mode</label>
+                <select id="lrRamTriggerMode">
+                  <option value="auto">Smart RAM Detection — Enable ONLY on low-RAM PCs (Universal ISO)</option>
+                  <option value="always">Always — Apply offline in ISO on every PC (Dedicated Low-RAM ISO)</option>
+                </select>
+              </div>
+              <div class="form-row" id="lrRamThresholdRow">
+                <label>RAM Threshold for Auto-Activation (WinRust + RAM Tweaks)</label>
+                <select id="lrRamThresholdGb">
+                  <option value="4">&le; 4 GB RAM (Very low-end PCs only)</option>
+                  <option value="8" selected>&le; 8 GB RAM (Recommended — Laptops &amp; low-end PCs)</option>
+                  <option value="12">&le; 12 GB RAM</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="toggle-grid">
+              <label class="toggle-card">
+                <input type="checkbox" id="lrMergeSvcHost" />
+                <div>
+                  <strong>Merge <code>svchost.exe</code> Processes (Saves ~300–500 MB RAM)</strong>
+                  <span>Sets <code>SvcHostSplitThresholdInKB</code> so Windows services do not spawn dozens of separate host processes.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrExtraServices" />
+                <div>
+                  <strong>Disable Unnecessary Services (DiagTrack, Maps, Fax, WER)</strong>
+                  <span>Stops telemetry, downloaded maps, fax, and error reporting services that consume RAM.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrMemCompression" checked />
+                <div>
+                  <strong>Enable Windows Memory Compression</strong>
+                  <span>Compresses pages in RAM (much faster than disk swapping on 4–8 GB systems).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrVisualEffects" />
+                <div>
+                  <strong>Disable Animations &amp; Transparency (Best Performance)</strong>
+                  <span>Removes Acrylic blur, shadows, and window animations for maximum responsiveness.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrBackgroundApps" />
+                <div>
+                  <strong>Disable Background UWP Apps</strong>
+                  <span>Prevents Store apps from consuming RAM in the background.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrGameDvr" />
+                <div>
+                  <strong>Disable Game DVR / Background Recording</strong>
+                  <span>Turns off the Xbox capture hook for better FPS and lower RAM usage.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrDeliveryOpt" />
+                <div>
+                  <strong>Disable Delivery Optimization (P2P Updates)</strong>
+                  <span>Stops uploading Windows Updates to other PCs in the background.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrSysMain" />
+                <div>
+                  <strong>Disable SysMain (Superfetch)</strong>
+                  <span>Reduces RAM caching and 100% disk usage spikes on older HDDs.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrSearchIndex" />
+                <div>
+                  <strong>Disable Windows Search Indexing</strong>
+                  <span>Ideal if you use Everything Search or WinRust Search instead.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrReplaceSearchEverything" />
+                <div>
+                  <strong>Replace Windows Search with Everything + EverythingToolbar</strong>
+                  <span>Disables heavy <code>WSearch</code>, hides Microsoft Search, and adds Everything (~12 MB RAM) to startup &amp; taskbar!</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrCompactOs" />
+                <div>
+                  <strong>Enable CompactOS (<code>compact /CompactOS:always</code>)</strong>
+                  <span>Saves 2–4 GB of disk space on small SSDs (64 GB / 128 GB).</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- BRAVE / CHROME / EDGE RAM-SAVER POLICIES -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Browser RAM-Saver Policies (Brave, Chrome &amp; Edge)</h3>
+                <p class="hint" style="margin:4px 0 0;">Official Group Policies: Memory Saver (sleeps idle tabs after 10 min), disables Background Mode &amp; Preloading, and fully debloats <strong>Brave</strong> (no Rewards, Crypto Wallet, VPN, Leo AI, Brave News, or Brave Talk).</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" id="btnQuickAddBraveLowRam">+ Add Brave (Scoop) &amp; Set Default</button>
+            </div>
+            <div class="toggle-grid">
+              <label class="toggle-card">
+                <input type="checkbox" id="lrBrowserRamSaver" />
+                <div>
+                  <strong>Enable Brave / Chrome / Edge RAM-Saver &amp; Debloat</strong>
+                  <span>Enables <code>HighEfficiencyModeEnabled</code> (10 min tab discard), disables <code>BackgroundMode</code> &amp; Preloading, and disables Brave Rewards/Wallet/VPN/AI/News.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="lrBrowserDisableHwAccel" />
+                <div>
+                  <strong>Disable Hardware Acceleration (For Very Old GPUs)</strong>
+                  <span>Useful only on very old integrated graphics (Intel HD 2000/3000) that reserve extra system RAM.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>WinRust (<code>HuhDept/WinRust</code>) — Lightweight Rust Shell (~46 MB RAM)</h3>
+              <label class="inline-switch">
+                <input type="checkbox" id="lrWinRustEnabled" />
+                <span>Include Official WinRust</span>
+              </label>
+            </div>
+            <div class="info-banner" style="margin-bottom:12px;">
+              <strong>Note about WinRust:</strong> Official <code>HuhDept/WinRust</code> replaces Taskbar, File Manager, Start Menu, Search, Notepad, Task Manager, and more with native Rust (~46 MB RAM). Due to deep shell hooks (IFEO) and an unsigned binary, SmartScreen may show a warning — test carefully before wide deployment.
+            </div>
+            <div id="winRustFields" class="disabled-section">
+              <div class="toggle-grid">
+                <label class="toggle-card">
+                  <input type="checkbox" id="lrWinRustOffline" checked />
+                  <div>
+                    <strong>Download &amp; Embed <code>WinRust.exe</code> Inside the ISO</strong>
+                    <span>Downloads the latest official GitHub Release (<code>HuhDept/WinRust</code>) and creates a Desktop shortcut.</span>
+                  </div>
+                </label>
+                <label class="toggle-card">
+                  <input type="checkbox" id="lrWinRustAutoLaunch" />
+                  <div>
+                    <strong>Auto-Launch WinRust on First Logon</strong>
+                    <span>Automatically opens WinRust setup on first boot (otherwise stays ready via the Desktop shortcut).</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Lightweight Rust Apps (Replace Heavy Programs)</h3>
+              <span class="badge">Pure Rust / Tiny RAM</span>
+            </div>
+            <p class="hint">Click <strong>+ Add &amp; Replace</strong> to add the Rust app (via Scoop or GitHub) and automatically replace heavier equivalents.</p>
+            <div class="rust-grid" id="rustReplacementsGrid"></div>
+          </div>
+        </section>
+
+        <!-- TAB 6: DEFAULT APPS -->
+        <section class="tab-panel" id="tab-defaults">
+          <div class="card">
+            <div class="card-header">
+              <h3>Default Applications (DefaultAssociations.xml via DISM)</h3>
+              <div class="btn-group">
+                <button class="btn btn-primary btn-sm" id="btnClonePcDefaults">Clone Default Apps from This PC</button>
+                <span class="badge">Official Microsoft Method</span>
+              </div>
+            </div>
+            <p class="hint">Generates an official <code>DefaultAssociations.xml</code> file and imports it offline into the image via <code>DISM /Import-DefaultAppAssociations</code>. Make sure you added the corresponding apps/installers in Step 03!</p>
+            <div class="grid-2" id="defaultAppsGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Custom File Associations (Custom Extension &rarr; ProgId)</h3>
+              <button class="btn btn-secondary btn-sm" id="btnAddCustomAssoc">+ Add Extension</button>
+            </div>
+            <div id="customAssocContainer" class="dynamic-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 7: TASKBAR & PINS -->
+        <section class="tab-panel" id="tab-taskbar">
+          <div class="card">
+            <div class="card-header">
+              <h3>Taskbar Pinning</h3>
+              <label class="inline-switch">
+                <input type="checkbox" id="taskbarEnabled" checked />
+                <span>Apply LayoutModification.xml</span>
+              </label>
+            </div>
+            <p class="hint">Works on <strong>Windows 11 &amp; Windows 10</strong> via <code>Users\Default\...\LayoutModification.xml</code>.</p>
+
+            <div class="toggle-grid mb-12">
+              <label class="toggle-card">
+                <input type="checkbox" id="taskbarReplaceExisting" checked />
+                <div>
+                  <strong>Replace Microsoft Default Pins</strong>
+                  <span>Removes default pinned icons (Edge, Store, Mail) and keeps ONLY your custom list.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="taskbarAlignLeft" />
+                <div>
+                  <strong>Align Taskbar Left (Windows 11)</strong>
+                  <span>Moves Start and taskbar icons to the left, like Windows 10.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="taskbarHideTaskView" checked />
+                <div>
+                  <strong>Hide Task View Button</strong>
+                  <span>Removes the virtual desktop switcher icon from the taskbar.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="taskbarHideChat" checked />
+                <div>
+                  <strong>Hide Chat / Teams Icon</strong>
+                  <span>Removes the Chat icon from the taskbar.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="taskbarEndTask" checked />
+                <div>
+                  <strong>Enable "End Task" on Right-Click</strong>
+                  <span>Adds instant process termination to the taskbar right-click menu (Win 11).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="taskbarShowSeconds" />
+                <div>
+                  <strong>Show Seconds in System Clock</strong>
+                  <span>Displays HH:MM:SS in the taskbar clock.</span>
+                </div>
+              </label>
+            </div>
+
+            <div class="grid-2 mb-12">
+              <div class="form-row">
+                <label>Taskbar Search Display</label>
+                <select id="taskbarSearchMode">
+                  <option value="default">Windows Default</option>
+                  <option value="hidden">Hidden (No Search)</option>
+                  <option value="icon" selected>Icon Only</option>
+                  <option value="box">Full Search Box</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>Optional Start Menu Layout (<code>start2.bin</code> from Windows 11)</label>
+                <div class="input-group">
+                  <input type="text" id="taskbarStart2Bin" placeholder="Optional path to start2.bin" />
+                  <button class="btn btn-secondary" id="btnBrowseStart2Bin">File...</button>
+                </div>
+              </div>
+            </div>
+
+            <label>Quick Add App to Taskbar:</label>
+            <div class="pin-presets" id="taskbarPresets"></div>
+
+            <div class="card-header mt-16">
+              <h4>Selected Taskbar Pins (in display order)</h4>
+              <button class="btn btn-secondary btn-sm" id="btnAddCustomPin">+ Add Custom .lnk / UWP</button>
+            </div>
+            <div id="taskbarPinsList" class="dynamic-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB 8: ACTIVATION (OEM / PRODUCT KEYS / KMS) -->
+        <section class="tab-panel" id="tab-activation">
+          <div class="info-banner">
+            <strong>Official Windows &amp; Office Activation:</strong> Supports automatic activation using an <strong>OEM BIOS Key (OA3x)</strong> or existing Digital License, your own legitimate <strong>Retail / MAK Product Keys</strong>, or an <strong>Enterprise KMS Server</strong> for Volume Licensing environments. You can also skip activation and sign in or activate manually after installation.
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Windows Activation</h3>
+              </div>
+              <div class="form-row">
+                <label>Windows Activation Method</label>
+                <select id="winActMode">
+                  <option value="oem" selected>Automatic OEM BIOS Key (OA3x) / Digital License</option>
+                  <option value="key">Product Key (Retail / MAK)</option>
+                  <option value="kms">Enterprise KMS Server (Volume Licensing)</option>
+                  <option value="none">None (Activate manually later)</option>
+                </select>
+              </div>
+              <div class="form-row hidden" id="winActKeyRow">
+                <label>Windows Product Key (XXXXX-XXXXX-XXXXX-XXXXX-XXXXX)</label>
+                <input type="text" id="winActKey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" />
+              </div>
+              <div class="grid-2 hidden" id="winActKmsRow">
+                <div class="form-row">
+                  <label>Enterprise KMS Server Address</label>
+                  <input type="text" id="winActKmsServer" placeholder="e.g. kms.company.local" />
+                </div>
+                <div class="form-row">
+                  <label>KMS Port (default 1688)</label>
+                  <input type="text" id="winActKmsPort" value="1688" />
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Microsoft Office Activation</h3>
+              </div>
+              <div class="form-row">
+                <label>Office Activation Method</label>
+                <select id="officeActMode">
+                  <option value="none" selected>None (Sign in with Microsoft Account / manual)</option>
+                  <option value="mak">Office Product Key (MAK / Retail)</option>
+                  <option value="kms">Enterprise KMS Host (Volume Licensing)</option>
+                </select>
+              </div>
+              <div class="form-row hidden" id="officeActKeyRow">
+                <label>Office Product Key</label>
+                <input type="text" id="officeActKey" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" />
+              </div>
+              <div class="form-row hidden" id="officeActKmsRow">
+                <label>Enterprise KMS Host for Office</label>
+                <input type="text" id="officeActKmsServer" placeholder="e.g. kms.company.local" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 9: UNATTEND, TWEAKS & SCRIPTS -->
+        <section class="tab-panel" id="tab-tweaks">
+          <div class="card">
+            <div class="card-header">
+              <h3>Unattended Setup &amp; OOBE (autounattend.xml)</h3>
+            </div>
+            <div class="toggle-grid mb-12">
+              <label class="toggle-card">
+                <input type="checkbox" id="unBypassWin11" checked />
+                <div>
+                  <strong>Bypass Windows 11 Requirements (TPM / Secure Boot / RAM / CPU)</strong>
+                  <span>Allows installing Windows 11 on older or unsupported hardware.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="unBypassMSA" checked />
+                <div>
+                  <strong>Bypass Microsoft Account (BYPASSNRO)</strong>
+                  <span>Allows creating a local account without an internet connection or Microsoft account.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="unSkipOobe" checked />
+                <div>
+                  <strong>Skip OOBE Screens &amp; EULA</strong>
+                  <span>Hides privacy prompts, OEM registration, and license agreement screens.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="unSkipWifi" checked />
+                <div>
+                  <strong>Skip Wi-Fi Screen in OOBE</strong>
+                  <span>Does not require connecting to a network during initial setup.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="unAutoSelectEdition" checked />
+                <div>
+                  <strong>Auto-Select Windows Edition</strong>
+                  <span>Skips the Windows edition prompt (Home/Pro) during Setup.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="unDualKeyboard" checked />
+                <div>
+                  <strong>Dual Keyboard Layout (English + Greek)</strong>
+                  <span>Automatically configures en-US + el-GR keyboard layouts from the start.</span>
+                </div>
+              </label>
+            </div>
+
+            <div class="grid-3">
+              <div class="form-row">
+                <label>Windows Language &amp; Region</label>
+                <select id="unUiLanguage"></select>
+              </div>
+              <div class="form-row">
+                <label>Time Zone</label>
+                <select id="unTimeZone"></select>
+              </div>
+              <div class="form-row">
+                <label>Computer Name (optional)</label>
+                <input type="text" id="unComputerName" placeholder="e.g. WORKSTATION-PC" maxlength="15" />
+              </div>
+            </div>
+
+            <div class="form-row mt-12">
+              <label>User Account Creation Mode (Zero-Touch vs User Choice)</label>
+              <select id="unAccountMode">
+                <option value="auto-local" selected>Zero-Touch — Automatic Local Admin Account (Boots straight to Desktop, 0 prompts!)</option>
+                <option value="ask-local">Prompt ONLY for Local Username in OOBE (NO Microsoft Account — everything else automatic)</option>
+                <option value="normal-oobe">Standard OOBE (Allows signing in with a Microsoft Account or Local Account)</option>
+              </select>
+            </div>
+
+            <div class="grid-3 mt-12" id="unAutoLocalFields">
+              <div class="form-row">
+                <label>Automatic Local Admin Username</label>
+                <input type="text" id="unUsername" value="User" placeholder="e.g. User or Admin" />
+              </div>
+              <div class="form-row">
+                <label>User Password (optional)</label>
+                <input type="password" id="unPassword" placeholder="(blank = no password)" />
+              </div>
+              <div class="form-row flex-end">
+                <label class="inline-switch">
+                  <input type="checkbox" id="unAutoLogon" checked />
+                  <span>Automatic Sign-In (Auto-Logon on first boot)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- AUTO-PARTITIONING & WI-FI AUTO-CONNECT -->
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Disk Partitioning (Auto-Partitioning)</h3>
+                <span class="badge">Disk 0 Layout</span>
+              </div>
+              <div class="form-row">
+                <label>Disk Partitioning Mode</label>
+                <select id="unPartitionMode">
+                  <option value="interactive">Manual selection in Windows Setup (Safest — Recommended)</option>
+                  <option value="gpt-single">Automatic GPT/UEFI — Entire Disk 0 as C:\ (Windows)</option>
+                  <option value="gpt-split">Automatic GPT/UEFI — Split C:\ (Windows) + D:\ (Data)</option>
+                  <option value="mbr-single">Automatic MBR/BIOS — Entire Disk 0 as C:\ (Legacy PCs)</option>
+                </select>
+              </div>
+              <div class="form-row hidden" id="unCDriveGbRow">
+                <label>C:\ Windows Partition Size (in GB — remaining space becomes D:\ Data)</label>
+                <input type="number" id="unCDriveGb" min="40" max="4000" value="120" />
+              </div>
+              <div class="warn-banner hidden" id="unPartitionWarn">
+                <strong>WARNING:</strong> Auto-Partitioning automatically wipes <strong>all data on Disk 0</strong> without confirmation! Use only on clean disks or dedicated test systems.
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Automatic Wi-Fi Connection Inside ISO</h3>
+                <label class="inline-switch">
+                  <input type="checkbox" id="wifiEnabled" />
+                  <span>Enable</span>
+                </label>
+              </div>
+              <div id="wifiFields" class="disabled-section">
+                <p class="hint">Automatically connects the new PC to your Wi-Fi before first boot (so Scoop/Winget/Updates can run without Ethernet) and immediately deletes the temporary XML.</p>
+                <div class="form-row">
+                  <label>Export Saved Wi-Fi Profile from THIS PC</label>
+                  <div class="input-group">
+                    <select id="wifiDetectedSelect"><option value="">— Click "Scan Wi-Fi" —</option></select>
+                    <button class="btn btn-secondary btn-sm" type="button" id="btnScanWifi">Scan Wi-Fi</button>
+                    <button class="btn btn-primary btn-sm" type="button" id="btnExportWifi">Export XML</button>
+                  </div>
+                </div>
+                <div class="grid-3">
+                  <div class="form-row">
+                    <label>Network Name (SSID)</label>
+                    <input type="text" id="wifiSsid" placeholder="e.g. MyHomeWiFi" />
+                  </div>
+                  <div class="form-row">
+                    <label>Wi-Fi Password</label>
+                    <input type="password" id="wifiPassword" placeholder="Wi-Fi Password" />
+                  </div>
+                  <div class="form-row">
+                    <label>Security</label>
+                    <select id="wifiAuth">
+                      <option value="WPA2PSK">WPA2-Personal (AES)</option>
+                      <option value="WPA3SAE">WPA3-Personal (SAE)</option>
+                      <option value="open">Open (No Password)</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="wifiXmlList" class="hint" style="margin-top:4px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>UI, Explorer, Privacy &amp; Performance Tweaks</h3>
+            </div>
+            <div class="toggle-grid">
+              <label class="toggle-card">
+                <input type="checkbox" id="twClassicContext" checked />
+                <div>
+                  <strong>Classic Right-Click Menu (Windows 10 Context Menu)</strong>
+                  <span>Restores the full right-click menu without "Show more options" on Windows 11.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twDarkMode" checked />
+                <div>
+                  <strong>Dark Mode by Default</strong>
+                  <span>Enables Dark Mode for both Windows UI and apps.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twFileExt" checked />
+                <div>
+                  <strong>Show File Extensions (.exe, .pdf)</strong>
+                  <span>Disables hiding extensions for known file types.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twHiddenFiles" />
+                <div>
+                  <strong>Show Hidden Files</strong>
+                  <span>Makes hidden files and folders visible in File Explorer.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twThisPc" checked />
+                <div>
+                  <strong>Open File Explorer to "This PC"</strong>
+                  <span>Opens directly to This PC instead of Quick Access / Home.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twDesktopIcons" checked />
+                <div>
+                  <strong>Desktop Icons (This PC, Control Panel, Recycle Bin)</strong>
+                  <span>Shows the classic system icons on the desktop.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twTelemetry" checked />
+                <div>
+                  <strong>Disable Telemetry &amp; Advertising ID</strong>
+                  <span>Reduces diagnostic data collection and disables Activity History.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twDisableBing" checked />
+                <div>
+                  <strong>Disable Bing Web Search in Start</strong>
+                  <span>Limits Start Menu search to local files and installed apps only.</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twDisableHibernation" />
+                <div>
+                  <strong>Disable Hibernation (powercfg /h off)</strong>
+                  <span>Frees several GB of SSD space (ideal for desktop PCs).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twDisableFastStartup" />
+                <div>
+                  <strong>Disable Fast Startup</strong>
+                  <span>Ensures a clean full shutdown (useful for dual-boot &amp; Wake-on-LAN).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twDisableMouseAccel" />
+                <div>
+                  <strong>Disable Mouse Acceleration</strong>
+                  <span>Turns off "Enhance pointer precision" (ideal for gaming).</span>
+                </div>
+              </label>
+              <label class="toggle-card">
+                <input type="checkbox" id="twCleanupInstallers" checked />
+                <div>
+                  <strong>Clean Up Installers After First Logon</strong>
+                  <span>Deletes <code>C:\WinForge\Installers</code> once automated installations finish.</span>
+                </div>
+              </label>
+            </div>
+
+            <div class="grid-3 mt-16">
+              <div class="form-row">
+                <label>Power Plan</label>
+                <select id="twPowerPlan">
+                  <option value="balanced">Balanced (Default — ideal for Laptops)</option>
+                  <option value="high">High Performance</option>
+                  <option value="ultimate">Ultimate Performance (Maximum Desktop Performance)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>Default DNS (Speed / Ad-Block / Security)</label>
+                <select id="twDnsProvider">
+                  <option value="">DHCP Default (Router / ISP)</option>
+                  <option value="cloudflare">Cloudflare (1.1.1.1 / 1.0.0.1 — Maximum speed)</option>
+                  <option value="adguard">AdGuard DNS (94.140.14.14 — Blocks ads &amp; trackers)</option>
+                  <option value="quad9">Quad9 Security (9.9.9.9 — Malware protection)</option>
+                  <option value="google">Google Public DNS (8.8.8.8 / 8.8.4.4)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>Custom Desktop Wallpaper (.jpg / .png)</label>
+                <div class="input-group">
+                  <input type="text" id="twWallpaperPath" placeholder="Optional wallpaper image" />
+                  <button class="btn btn-secondary" id="btnBrowseWallpaper">Image...</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-12">
+              <label class="toggle-card">
+                <input type="checkbox" id="twDeferFeatureUpdates" />
+                <div>
+                  <strong>Windows Updates: Security Updates Only (Defer Feature Updates 365 Days)</strong>
+                  <span>Keeps the system stable and secure without forced major feature upgrades or Windows Update driver overrides.</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Custom Registry Files (.reg)</h3>
+                <button class="btn btn-secondary btn-sm" id="btnAddRegFile">+ Add .reg</button>
+              </div>
+              <p class="hint">Automatically merged into offline registry hives (<code>HKCU</code> &rarr; Default User, <code>HKLM\SOFTWARE</code> &rarr; WIM).</p>
+              <div id="customRegsContainer" class="dynamic-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3>Custom Post-Install Scripts</h3></div>
+              <div class="form-row">
+                <label>SetupComplete.cmd (runs as SYSTEM before OOBE)</label>
+                <textarea id="customSetupComplete" rows="3" placeholder="e.g. reg add ..."></textarea>
+              </div>
+              <div class="form-row">
+                <label>FirstLogon.ps1 (runs as User PowerShell at first login)</label>
+                <textarea id="customFirstLogon" rows="3" placeholder="e.g. Set-ExecutionPolicy RemoteSigned -Scope CurrentUser"></textarea>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 10: PREVIEW & BUILD -->
+        <section class="tab-panel" id="tab-build">
+          <!-- WIZARD SUMMARY BEFORE BUILD -->
+          <div class="card scoop-card">
+            <div class="card-header">
+              <h3>Wizard Summary (Click any card to edit)</h3>
+              <span class="badge">Step 10 / 10 — Review</span>
+            </div>
+            <div class="wizard-summary-grid" id="wizardSummaryGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Build Custom ISO</h3>
+              <div class="btn-group">
+                <button class="btn btn-secondary" id="btnRefreshPreview">Refresh Preview</button>
+                <button class="btn btn-secondary" id="btnExportScripts">Export Scripts Only (Dry-Run)</button>
+                <button class="btn btn-primary" id="btnStartBuild">&#9654; Build Custom ISO</button>
+                <button class="btn btn-danger hidden" id="btnCancelBuild">&#9632; Cancel Build</button>
+              </div>
+            </div>
+
+            <div class="build-progress-box">
+              <div class="progress-head">
+                <strong id="buildStatusLabel">Ready to build ISO</strong>
+                <span id="buildStepCounter">0 / 12</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-bar" id="buildProgressBar" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="terminal-box" id="buildTerminal">
+              <div class="term-line muted">[WINSO] Click "Build Custom ISO" to start the build process, or "Export Scripts Only" to save the generated XML/PowerShell files.</div>
+            </div>
+          </div>
+
+          <!-- MULTI-ISO BATCH BUILDER -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Multi-ISO Batch Builder (Multiple ISOs from the Same Source Windows ISO)</h3>
+                <p class="hint" style="margin:4px 0 0;">Select 2+ saved profiles (e.g. <code>Win11_Clean_Pro</code> + <code>LowRAM_Rust_Win11</code>) to build them automatically one after another.</p>
+              </div>
+              <button class="btn btn-primary" id="btnStartBatchBuild">&#9654; Batch Build Selected Profiles</button>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="scoop-sub-label">Select Profiles for Batch Build:</label>
+                <div class="chip-checks" id="batchProfilesList"></div>
+              </div>
+              <div class="form-row">
+                <label>Output Folder for Batch ISOs</label>
+                <div class="input-group">
+                  <input type="text" id="batchOutputDir" placeholder="e.g. D:\ISOs\WinForge_Batch" />
+                  <button class="btn btn-secondary" id="btnBrowseBatchOut">Folder...</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- USB / VENTOY WRITER -->
+          <div class="card">
+            <div class="card-header">
+              <h3>Write to Bootable USB / Ventoy</h3>
+              <button class="btn btn-ghost btn-sm" id="btnRefreshUsb">Scan USB</button>
+            </div>
+            <div class="form-row">
+              <label>ISO File to Write / Copy</label>
+              <div class="input-group">
+                <input type="text" id="usbIsoPath" placeholder="Auto-filled from Output ISO or choose .iso" />
+                <button class="btn btn-secondary btn-sm" id="btnBrowseUsbIso">ISO...</button>
+              </div>
+            </div>
+            <div id="usbDrivesList" class="dynamic-list mb-12">
+              <div class="empty-state">Click "Scan USB" to detect connected USB sticks / Ventoy drives.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Generated Files Preview (XML, Registry, PowerShell)</h3>
+              <div class="preview-tabs" id="previewTabs"></div>
+            </div>
+            <pre class="code-preview" id="codePreview">Click "Refresh Preview" to inspect all generated files...</pre>
+          </div>
+        </section>
+      </main>
+
+      <!-- STICKY WIZARD FOOTER NAVIGATION -->
+      <footer class="wizard-footer">
+        <button class="btn btn-secondary" id="btnWizPrev" type="button" disabled>&larr; Previous</button>
+        <div class="wizard-dots" id="wizardDots"></div>
+        <button class="btn btn-primary" id="btnWizNext" type="button">Next: 02. Removal &amp; Debloat &rarr;</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- IN-APP PROFILE & SETTINGS MANAGER MODAL -->
+  <div class="modal-backdrop hidden" id="profileModalBackdrop">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>Profile Manager &amp; Settings Storage</h3>
+        <button class="btn btn-ghost btn-sm" id="profileModalClose" type="button">&times;</button>
+      </div>
+      <div class="modal-toolbar" style="flex-direction:column;align-items:stretch;gap:10px;">
+        <div class="input-group">
+          <input type="text" id="newProfileNameInput" placeholder="Profile name (e.g. Win11_Clean_Pro, LowRAM_Rust_Win11, Gaming_PC)..." />
+          <button class="btn btn-primary" id="btnModalSaveProfile" type="button">&#128190; Save Current Settings</button>
+        </div>
+        <label class="inline-switch" style="font-size:12.5px;">
+          <input type="checkbox" id="chkAutoRestoreSession" checked />
+          <span>Load my saved settings on startup (no auto-save — changes are saved ONLY when I click "Save")</span>
+        </label>
+      </div>
+      <div class="fs-list" id="profileManagerList" style="min-height:220px;"></div>
+      <div class="modal-footer">
+        <div class="btn-group">
+          <button class="btn btn-secondary btn-sm" id="btnExportJsonBackup" type="button">&#11015; Export Backup (.json)</button>
+          <button class="btn btn-secondary btn-sm" id="btnImportJsonBackup" type="button">&#11014; Import Backup (.json)</button>
+          <input type="file" id="importJsonFileInput" accept=".json,application/json" class="hidden" />
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-danger btn-sm" id="btnResetFactoryDefaults" type="button">&#8634; Reset to Defaults</button>
+          <button class="btn btn-ghost btn-sm" id="profileModalDone" type="button">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BUILT-IN DARK FILE & FOLDER PICKER MODAL -->
+  <div class="modal-backdrop hidden" id="fsModalBackdrop">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="fsModalTitle">Select File</h3>
+        <button class="btn btn-ghost btn-sm" id="fsModalClose" type="button">&times;</button>
+      </div>
+      <div class="modal-toolbar">
+        <button class="btn btn-secondary btn-sm" id="fsBtnDrives" type="button">Drives</button>
+        <button class="btn btn-secondary btn-sm" id="fsBtnUp" type="button">&uarr; Up</button>
+        <input type="text" id="fsPathInput" placeholder="Path (e.g. D:\ISOs)" />
+        <button class="btn btn-secondary btn-sm" id="fsBtnGo" type="button">Go</button>
+        <button class="btn btn-ghost btn-sm" id="fsBtnNewFolder" type="button">+ New Folder</button>
+      </div>
+      <div class="fs-quick-bar" id="fsQuickBar"></div>
+      <div class="fs-list" id="fsList"></div>
+      <div class="modal-footer">
+        <div class="fs-save-wrap hidden" id="fsSaveWrap">
+          <label for="fsSaveName">File name:</label>
+          <input type="text" id="fsSaveName" placeholder="Windows_Custom_WinForge.iso" />
+        </div>
+        <div class="fs-selected-preview" id="fsSelectedPreview"></div>
+        <div class="btn-group">
+          <button class="btn btn-ghost" id="fsBtnCancel" type="button">Cancel</button>
+          <button class="btn btn-primary" id="fsBtnConfirm" type="button">Select</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
