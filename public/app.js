@@ -44,14 +44,24 @@ function toast(msg, type = 'info') {
   setTimeout(() => el.remove(), 4200);
 }
 
+// Work that would be easy to lose track of if the window closed by accident
+const LONG_JOB_URLS = /^\/api\/(usb\/(ventoy-copy|create-bootable)|repo\/sync-|(scoop|github)\/download|system\/export-drivers)/;
+const busy = { build: false, winDownload: false, jobs: 0 };
+
 async function api(url, opts = {}) {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...opts
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data;
+  const isLongJob = LONG_JOB_URLS.test(url);
+  if (isLongJob) busy.jobs++;
+  try {
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  } finally {
+    if (isLongJob) busy.jobs--;
+  }
 }
 
 // === BUILT-IN INSTANT DARK FILE & FOLDER PICKER ===
@@ -248,6 +258,7 @@ function openBuiltInFsModal(options = {}) {
 function guessSilentArgs(filePath) {
   const low = filePath.toLowerCase();
   if (low.endsWith('.msi')) return '/qn /norestart';
+  if (/\.(ps1|bat|cmd)$/.test(low)) return '';
   if (!CATALOG) return '/S';
   for (const h of CATALOG.SILENT_INSTALLER_HINTS) {
     if (h.pattern !== 'msi' && low.includes(h.pattern)) return h.args;
@@ -1799,6 +1810,7 @@ function updateBuildProgressUI(state) {
   if (state.stepLabel) $('buildStatusLabel').textContent = state.stepLabel;
 
   const isRunning = state.status === 'running' || state.running;
+  busy.build = Boolean(isRunning);
   $('btnStartBuild').disabled = isRunning;
   $('btnCancelBuild').classList.toggle('hidden', !isRunning);
 }
@@ -1890,6 +1902,7 @@ function connectWinDownloadStream() {
     $('winDlProgressMsg').textContent = d.message || '';
     $('winDlProgressPct').textContent = `${d.percent || 0}%`;
     $('winDlProgressBar').style.width = `${d.percent || 0}%`;
+    busy.winDownload = Boolean(d.running);
     $('btnStartWinDownload').disabled = Boolean(d.running);
     $('btnCancelWinDownload').classList.toggle('hidden', !d.running);
 
@@ -2908,6 +2921,9 @@ async function init() {
   connectWinDownloadStream();
   // Keep lifecycle SSE open so closing the window shuts down WINSO Builder cleanly
   const lifecycleEs = new EventSource('/api/lifecycle/stream');
+  window.addEventListener('beforeunload', (e) => {
+    if (busy.build || busy.winDownload || busy.jobs > 0) e.preventDefault();
+  });
   window.addEventListener('pagehide', () => {
     try { lifecycleEs.close(); } catch { /* ignore */ }
   });

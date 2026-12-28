@@ -5,6 +5,7 @@ import os from 'os';
 import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import { Readable } from 'stream';
+import { pipeline } from 'stream/promises';
 
 const execFileAsync = promisify(execFile);
 
@@ -287,40 +288,37 @@ export async function downloadFileWithProgress({ url, destPath, expectedSha1, si
   const totalBytes = Number(res.headers.get('content-length')) || 0;
   let downloaded = 0;
   const hash = crypto.createHash('sha1');
-  const out = fs.createWriteStream(tmpPath);
   const startedAt = Date.now();
   let lastEmit = 0;
 
   try {
-    const reader = Readable.fromWeb(res.body);
-    for await (const chunk of reader) {
-      if (signal?.aborted) throw new Error('Cancelled by user.');
-      downloaded += chunk.length;
-      hash.update(chunk);
-      if (!out.write(chunk)) {
-        await new Promise((r) => out.once('drain', r));
-      }
-      const now = Date.now();
-      if (now - lastEmit >= 350) {
-        lastEmit = now;
-        const elapsedSec = Math.max(0.2, (now - startedAt) / 1000);
-        const speedMb = (downloaded / (1024 * 1024)) / elapsedSec;
-        const pct = totalBytes > 0 ? Math.min(100, Math.round((downloaded / totalBytes) * 100)) : 0;
-        const dlGb = (downloaded / (1024 ** 3)).toFixed(2);
-        const totGb = totalBytes > 0 ? (totalBytes / (1024 ** 3)).toFixed(2) : '?';
-        onProgress?.({
-          phase: 'download',
-          percent: pct,
-          message: `Downloading from Microsoft CDN: ${dlGb} / ${totGb} GB (${pct}%) — ${speedMb.toFixed(1)} MB/s`
-        });
-      }
-    }
-
-    await new Promise((resolve, reject) => {
-      out.end();
-      out.on('finish', resolve);
-      out.on('error', reject);
-    });
+    // pipeline() turns write errors (disk full, unplugged drive) into a rejection instead of a server crash
+    await pipeline(
+      Readable.fromWeb(res.body),
+      async function* trackProgress(source) {
+        for await (const chunk of source) {
+          downloaded += chunk.length;
+          hash.update(chunk);
+          const now = Date.now();
+          if (now - lastEmit >= 350) {
+            lastEmit = now;
+            const elapsedSec = Math.max(0.2, (now - startedAt) / 1000);
+            const speedMb = (downloaded / (1024 * 1024)) / elapsedSec;
+            const pct = totalBytes > 0 ? Math.min(100, Math.round((downloaded / totalBytes) * 100)) : 0;
+            const dlGb = (downloaded / (1024 ** 3)).toFixed(2);
+            const totGb = totalBytes > 0 ? (totalBytes / (1024 ** 3)).toFixed(2) : '?';
+            onProgress?.({
+              phase: 'download',
+              percent: pct,
+              message: `Downloading from Microsoft CDN: ${dlGb} / ${totGb} GB (${pct}%) — ${speedMb.toFixed(1)} MB/s`
+            });
+          }
+          yield chunk;
+        }
+      },
+      fs.createWriteStream(tmpPath),
+      { signal }
+    );
 
     const actualSha1 = hash.digest('hex').toLowerCase();
     if (expectedSha1 && actualSha1 !== expectedSha1.toLowerCase()) {
@@ -332,8 +330,11 @@ export async function downloadFileWithProgress({ url, destPath, expectedSha1, si
     onProgress?.({ phase: 'verify', percent: 100, message: 'Download completed ✓' });
     return { reused: false, sha1: actualSha1 };
   } catch (err) {
-    try { out.destroy(); } catch { /* ignore */ }
     fs.rmSync(tmpPath, { force: true });
+    if (signal?.aborted) throw new Error('Cancelled by user.');
+    if (err.code === 'ENOSPC') {
+      throw new Error(`Not enough free disk space in ${path.dirname(destPath)}. Free up space or choose another folder, then try again.`);
+    }
     throw err;
   }
 }

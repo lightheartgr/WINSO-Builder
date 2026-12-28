@@ -11,7 +11,7 @@ import * as githubApps from './github-apps.js';
 import * as proTools from './pro-tools.js';
 import * as winDownloader from './win-downloader.js';
 import * as ventoyRepo from './ventoy-repo.js';
-import { generateAllArtifacts } from './generators.js';
+import { generateAllArtifacts, resolveBuildTempDir } from './generators.js';
 
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
@@ -37,6 +37,24 @@ fs.mkdirSync(DOWNLOADED_ISOS_DIR, { recursive: true });
 fs.mkdirSync(DEFAULT_VENTOY_REPO_DIR, { recursive: true });
 
 const app = express();
+
+// This server runs elevated, so only its own page may talk to it. Checking Host blocks DNS rebinding
+// (a website re-pointing its domain at 127.0.0.1); checking Origin / Sec-Fetch-Site blocks cross-site requests.
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function isOwnPageRequest(req) {
+  const host = String(req.headers.host || '').toLowerCase();
+  if (!LOCAL_HOSTNAMES.has(host.replace(/:\d+$/, ''))) return false;
+  const origin = req.headers.origin;
+  if (origin && origin.toLowerCase() !== `http://${host}`) return false;
+  return !(req.path.toLowerCase().startsWith('/api/') && req.headers['sec-fetch-site'] === 'cross-site');
+}
+
+app.use((req, res, next) => {
+  if (isOwnPageRequest(req)) return next();
+  res.status(403).json({ error: 'Request blocked: only the WINSO Builder window can use this server.' });
+});
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.static(PUBLIC_DIR));
 
@@ -127,9 +145,12 @@ function writeTextFile(filePath, content, encoding = 'utf8') {
   }
 }
 
+function sanitizeProfileName(name) {
+  return String(name || '').trim().replace(/[^a-zA-Z0-9_\-\u0370-\u03FF ]/g, '');
+}
+
 function loadProfileByName(name) {
-  if (!name) return null;
-  const safe = String(name).trim().replace(/[^a-zA-Z0-9_\-\u0370-\u03FF ]/g, '');
+  const safe = sanitizeProfileName(name);
   if (!safe) return null;
   const fp = path.join(PROFILES_DIR, `${safe}.json`);
   if (!fs.existsSync(fp)) return null;
@@ -182,6 +203,22 @@ function stageArtifactsToDisk(config, stagingDir, workDir, oscdimgPath) {
   writeTextFile(path.join(stagingDir, 'profile-snapshot.json'), JSON.stringify(config, null, 2), 'utf8');
 
   return artifacts;
+}
+
+// Long jobs answered by a single request (USB writes, downloads, syncs). They keep running after the
+// window closes, so the auto-exit watchdog has to know about them.
+let activeJobs = 0;
+
+function trackJob(handler) {
+  return async (req, res) => {
+    activeJobs++;
+    try {
+      await handler(req, res);
+    } finally {
+      activeJobs--;
+      scheduleAutoExitIfEmpty();
+    }
+  };
 }
 
 // === API ROUTES ===
@@ -551,6 +588,7 @@ app.post('/api/build/start', (req, res) => {
 
   proc.stdout.on('data', (d) => handleChunk(d, 'info'));
   proc.stderr.on('data', (d) => handleChunk(d, 'error'));
+  proc.on('error', (err) => appendLog(`[WINSO] Could not start PowerShell: ${err.message}`, 'error'));
 
   proc.on('close', (code) => {
     activeBuild.running = false;
@@ -574,6 +612,7 @@ app.post('/api/build/start', (req, res) => {
       stepLabel: activeBuild.stepLabel,
       outputIso: activeBuild.outputIso
     });
+    scheduleAutoExitIfEmpty();
   });
 
   res.json({ ok: true, id: stamp, stagingDir });
@@ -588,7 +627,7 @@ app.post('/api/build/cancel', async (_req, res) => {
   try {
     spawn('taskkill', ['/PID', String(activeBuild.proc.pid), '/T', '/F'], { windowsHide: true });
     appendLog('[WINSO] Terminating build process and cleaning up mounts/hives...', 'warn');
-    const mountDir = path.join(activeBuild.workDir, 'Mount').replace(/'/g, "''");
+    const mountDir = path.join(resolveBuildTempDir(activeBuild.workDir), 'Mount').replace(/'/g, "''");
     const cleanupPs = `
       reg unload HKLM\\WIM_DEFAULT 2>$null | Out-Null
       reg unload HKLM\\WIM_SOFTWARE 2>$null | Out-Null
@@ -650,13 +689,12 @@ app.post('/api/build/batch', (req, res) => {
     for (let i = 0; i < names.length; i++) {
       if (activeBuild.cancelBatch) break;
       const pName = names[i];
-      const safeP = pName.replace(/[^a-zA-Z0-9_\- ]/g, '');
-      const fp = path.join(PROFILES_DIR, `${safeP}.json`);
-      if (!fs.existsSync(fp)) {
-        appendLog(`[BATCH ${i + 1}/${names.length}] Skipped: profile ${pName} not found`, 'error');
+      const safeP = sanitizeProfileName(pName);
+      const cfg = loadProfileByName(pName);
+      if (!cfg) {
+        appendLog(`[BATCH ${i + 1}/${names.length}] Skipped: profile ${pName} not found or unreadable`, 'error');
         continue;
       }
-      const cfg = JSON.parse(fs.readFileSync(fp, 'utf8'));
       const outIso = path.join(outputDir, `${safeP}.iso`);
       const pWork = path.join(baseWork, `batch_${i + 1}`);
       const pStage = path.join(BUILDS_DIR, `batch-${batchStamp}-${i + 1}-${safeP}`);
@@ -675,7 +713,12 @@ app.post('/api/build/batch', (req, res) => {
       broadcast('progress', { step: i * 12, totalSteps: names.length * 12, stepLabel: activeBuild.stepLabel });
       appendLog(`\n========== [BATCH ${i + 1}/${names.length}] Profile: ${pName} -> ${outIso} ==========`, 'info');
 
-      stageArtifactsToDisk(cfg, pStage, pWork, oscdimgPath);
+      try {
+        stageArtifactsToDisk(cfg, pStage, pWork, oscdimgPath);
+      } catch (err) {
+        appendLog(`[BATCH ${i + 1}/${names.length}] FAILED for ${pName}: ${err.message}`, 'error');
+        continue;
+      }
       const scriptPath = path.join(pStage, 'Build-Iso.ps1');
 
       const exitCode = await new Promise((resolve) => {
@@ -697,6 +740,7 @@ app.post('/api/build/batch', (req, res) => {
         };
         proc.stdout.on('data', (d) => onChunk(d, 'info'));
         proc.stderr.on('data', (d) => onChunk(d, 'error'));
+        proc.on('error', (err) => appendLog(`[WINSO] Could not start PowerShell: ${err.message}`, 'error'));
         proc.on('close', (code) => {
           activeBuild.proc = null;
           resolve(code);
@@ -724,6 +768,7 @@ app.post('/api/build/batch', (req, res) => {
       stepLabel: activeBuild.stepLabel,
       outputIso: outputDir
     });
+    scheduleAutoExitIfEmpty();
   };
 
   runQueue();
@@ -751,7 +796,7 @@ app.post('/api/system/wifi-export', async (req, res) => {
   }
 });
 
-app.post('/api/system/export-drivers', async (req, res) => {
+app.post('/api/system/export-drivers', trackJob(async (req, res) => {
   try {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const dest = (req.body?.destination || '').trim() || path.join(EXPORTED_DRIVERS_DIR, `pc-drivers-${stamp}`);
@@ -760,7 +805,7 @@ app.post('/api/system/export-drivers', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+}));
 
 app.post('/api/system/export-defaults', async (_req, res) => {
   try {
@@ -781,23 +826,23 @@ app.get('/api/usb/list', async (_req, res) => {
   }
 });
 
-app.post('/api/usb/ventoy-copy', async (req, res) => {
+app.post('/api/usb/ventoy-copy', trackJob(async (req, res) => {
   try {
     const result = await proTools.copyIsoToVentoy(req.body || {});
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+}));
 
-app.post('/api/usb/create-bootable', async (req, res) => {
+app.post('/api/usb/create-bootable', trackJob(async (req, res) => {
   try {
     const result = await proTools.createBootableUsb(req.body || {});
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+}));
 
 // === SCOOP LIVE SEARCH & CACHE ===
 app.get('/api/scoop/popular', (_req, res) => {
@@ -837,7 +882,7 @@ app.delete('/api/scoop/cache', (_req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/scoop/download', async (req, res) => {
+app.post('/api/scoop/download', trackJob(async (req, res) => {
   const apps = Array.isArray(req.body?.apps) ? req.body.apps : [];
   const includePrereqs = req.body?.includePrereqs !== false;
   if (apps.length === 0) {
@@ -871,7 +916,7 @@ app.post('/api/scoop/download', async (req, res) => {
     results,
     cache: scoop.getCacheSummary(SCOOP_CACHE_DIR)
   });
-});
+}));
 
 // === GITHUB RELEASES, CRAFT APPS & RUST SUITE ===
 app.get('/api/github/catalog', (_req, res) => {
@@ -903,7 +948,7 @@ app.get('/api/github/release', async (req, res) => {
   }
 });
 
-app.post('/api/github/download', async (req, res) => {
+app.post('/api/github/download', trackJob(async (req, res) => {
   const apps = Array.isArray(req.body?.apps) ? req.body.apps : [];
   if (apps.length === 0) {
     return res.status(400).json({ error: 'No GitHub apps selected for download.' });
@@ -922,7 +967,7 @@ app.post('/api/github/download', async (req, res) => {
     results,
     cache: githubApps.getGitHubCacheSummary(GITHUB_CACHE_DIR)
   });
-});
+}));
 
 app.delete('/api/github/cache', (_req, res) => {
   if (fs.existsSync(GITHUB_CACHE_DIR)) {
@@ -1066,6 +1111,8 @@ app.post('/api/win-download/start', (req, res) => {
       activeWinDownload.status = ac.signal.aborted ? 'cancelled' : 'error';
       activeWinDownload.message = err.message;
       broadcastWinDl({ running: false, status: activeWinDownload.status, percent: activeWinDownload.percent, message: err.message, outputIso });
+    } finally {
+      scheduleAutoExitIfEmpty();
     }
   })();
 
@@ -1089,7 +1136,7 @@ app.get('/api/repo/status', (req, res) => {
   }
 });
 
-app.post('/api/repo/sync-updates', async (req, res) => {
+app.post('/api/repo/sync-updates', trackJob(async (req, res) => {
   try {
     const config = req.body?.config || {};
     const repoDir = String(req.body?.repoDir || config.ventoyRepo?.localRepoDir || '').trim() || DEFAULT_VENTOY_REPO_DIR;
@@ -1099,9 +1146,9 @@ app.post('/api/repo/sync-updates', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+}));
 
-app.post('/api/repo/sync-to-usb', async (req, res) => {
+app.post('/api/repo/sync-to-usb', trackJob(async (req, res) => {
   try {
     const { repoDir, driveLetter, folderName = 'WINSO_Repo' } = req.body || {};
     const src = String(repoDir || '').trim() || DEFAULT_VENTOY_REPO_DIR;
@@ -1110,19 +1157,25 @@ app.post('/api/repo/sync-to-usb', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
-});
+}));
 
-// === AUTO-EXIT LIFECYCLE WATCHDOG (closes server completely when user closes app window!) ===
+// === AUTO-EXIT LIFECYCLE WATCHDOG (closes server completely when user closes app window and no work is running) ===
 const AUTO_EXIT_ON_CLOSE = process.env.WINSO_AUTO_EXIT === '1';
 let openWindowClients = 0;
 let autoExitTimer = null;
 
+// Exiting takes PowerShell/DISM down with the server (launcher job object), so never do it mid-work.
+// Every job calls scheduleAutoExitIfEmpty() again when it ends.
+function canAutoExit() {
+  return openWindowClients <= 0 && activeJobs === 0 && !activeBuild.running && !activeWinDownload.running;
+}
+
 function scheduleAutoExitIfEmpty() {
   if (!AUTO_EXIT_ON_CLOSE) return;
   if (autoExitTimer) clearTimeout(autoExitTimer);
-  if (openWindowClients <= 0) {
+  if (canAutoExit()) {
     autoExitTimer = setTimeout(() => {
-      if (openWindowClients <= 0) {
+      if (canAutoExit()) {
         console.log('[WINSO] App window closed -> shutting down server cleanly.');
         process.exit(0);
       }
@@ -1256,7 +1309,7 @@ app.get('/api/profiles', (_req, res) => {
 });
 
 app.get('/api/profiles/:name', (req, res) => {
-  const safe = req.params.name.replace(/[^a-zA-Z0-9_\-\u0370-\u03FF ]/g, '');
+  const safe = sanitizeProfileName(req.params.name);
   const fp = path.join(PROFILES_DIR, `${safe}.json`);
   if (!fs.existsSync(fp)) return res.status(404).json({ error: 'Profile not found' });
   res.json(JSON.parse(fs.readFileSync(fp, 'utf8')));
@@ -1264,14 +1317,14 @@ app.get('/api/profiles/:name', (req, res) => {
 
 app.post('/api/profiles', (req, res) => {
   const { name, config } = req.body || {};
-  const safe = String(name || '').trim().replace(/[^a-zA-Z0-9_\-\u0370-\u03FF ]/g, '');
+  const safe = sanitizeProfileName(name);
   if (!safe || safe.startsWith('_')) return res.status(400).json({ error: 'Enter a valid profile name.' });
   fs.writeFileSync(path.join(PROFILES_DIR, `${safe}.json`), JSON.stringify(config, null, 2), 'utf8');
   res.json({ ok: true, name: safe });
 });
 
 app.delete('/api/profiles/:name', (req, res) => {
-  const safe = req.params.name.replace(/[^a-zA-Z0-9_\-\u0370-\u03FF ]/g, '');
+  const safe = sanitizeProfileName(req.params.name);
   const fp = path.join(PROFILES_DIR, `${safe}.json`);
   if (fs.existsSync(fp)) fs.unlinkSync(fp);
   const meta = readSettingsMeta();

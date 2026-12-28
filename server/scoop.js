@@ -43,7 +43,7 @@ export const POPULAR_SCOOP_APPS = [
   { name: 'rufus', label: 'Rufus', bucket: 'extras' },
   { name: 'hwinfo', label: 'HWiNFO', bucket: 'extras' },
   { name: 'cpu-z', label: 'CPU-Z', bucket: 'extras' },
-  { name: 'winrar', label: 'WinRAR', bucket: 'nonportable' }
+  { name: 'winrar', label: 'WinRAR', bucket: 'extras' }
 ];
 
 function resolveBucketName(repoUrl = '') {

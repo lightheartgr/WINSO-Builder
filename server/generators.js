@@ -22,6 +22,27 @@ function sanitizeLabel(label = 'WINFORGE_ISO') {
     .slice(0, 32) || 'WINFORGE_ISO';
 }
 
+// The build script wipes its working directory, so it must never be the folder the user picked:
+// it always works in (and only ever deletes) this dedicated subfolder.
+const BUILD_TEMP_FOLDER = 'WINSO_Build_Temp';
+
+export function resolveBuildTempDir(workRoot) {
+  const root = String(workRoot || '').trim();
+  return path.basename(root) === BUILD_TEMP_FOLDER ? root : path.join(root, BUILD_TEMP_FOLDER);
+}
+
+// Apps from `apps` that `tierApps` does not already include
+function appsMissingFrom(tierApps, apps, keyOf) {
+  const present = new Set(tierApps.map(keyOf));
+  return apps.filter((a) => !present.has(keyOf(a)));
+}
+
+// "/S" is the generic .exe silent switch that older versions pre-filled for every file type.
+function getPs1Args(app) {
+  const args = String(app.args || '').trim();
+  return args.toUpperCase() === '/S' ? '' : args;
+}
+
 export function generateDefaultAssociationsXml(config) {
   const defaults = config.defaultApps || {};
   const entriesMap = new Map();
@@ -316,8 +337,9 @@ export function generateAutounattendXml(config) {
   }
 
   // ImageInstall auto-index: omit in interactive single-edition builds so Setup never skips disk picker
-  const targetIndex = iso.keepSingleIndex ? 1 : Number(iso.editionIndex) || 1;
-  const needImageInstall = Boolean(installToXml) || (unattend.autoSelectEdition && !iso.keepSingleIndex);
+  const keepSingle = iso.keepSingleIndex !== false; // same default as Build-Iso.ps1
+  const targetIndex = keepSingle ? 1 : Number(iso.editionIndex) || 1;
+  const needImageInstall = Boolean(installToXml) || (unattend.autoSelectEdition && !keepSingle);
   const imageInstallXml = needImageInstall
     ? `      <ImageInstall>\r\n` +
       `        <OSImage>\r\n` +
@@ -1059,7 +1081,7 @@ export function generateSetupCompleteCmd(config) {
       if (ext === '.msi') {
         lines.push(`if exist "%REPO_ROOT%\\Installers\\${fileName}" start /wait msiexec.exe /i "%REPO_ROOT%\\Installers\\${fileName}" ${args || '/qn /norestart'} >> "%LOG%" 2>&1`);
       } else if (ext === '.ps1') {
-        lines.push(`if exist "%REPO_ROOT%\\Installers\\${fileName}" powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%REPO_ROOT%\\Installers\\${fileName}" ${args} >> "%LOG%" 2>&1`);
+        lines.push(`if exist "%REPO_ROOT%\\Installers\\${fileName}" powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%REPO_ROOT%\\Installers\\${fileName}" ${getPs1Args(app)} >> "%LOG%" 2>&1`);
       } else if (ext === '.bat' || ext === '.cmd') {
         lines.push(`if exist "%REPO_ROOT%\\Installers\\${fileName}" call "%REPO_ROOT%\\Installers\\${fileName}" ${args} >> "%LOG%" 2>&1`);
       } else {
@@ -1194,8 +1216,10 @@ export function generateFirstLogonPs1(config, paths = {}) {
 
   const smartLowScoop = Array.isArray(smart?.lowProfileData?.scoop?.apps) ? smart.lowProfileData.scoop.apps : [];
   const smartHighScoop = Array.isArray(smart?.highProfileData?.scoop?.apps) ? smart.highProfileData.scoop.apps : [];
-  const smartLowGh = Array.isArray(smart?.lowProfileData?.githubApps?.apps) ? smart.lowProfileData.githubApps.apps : [];
-  const smartHighGh = Array.isArray(smart?.highProfileData?.githubApps?.apps) ? smart.highProfileData.githubApps.apps : [];
+  const getTierGhApps = (profile) => (Array.isArray(profile?.githubApps?.apps) ? profile.githubApps.apps : [])
+    .filter((a) => a && (a.repo || a.assetUrl));
+  const smartLowGh = getTierGhApps(smart?.lowProfileData);
+  const smartHighGh = getTierGhApps(smart?.highProfileData);
 
   const needScoop = scoopApps.length > 0 || smartLowScoop.length > 0 || smartHighScoop.length > 0 || (klite.enabled && klite.mode === 'mpchc-scoop') || Boolean(lowRam.replaceSearchWithEverything);
 
@@ -1482,7 +1506,9 @@ export function generateFirstLogonPs1(config, paths = {}) {
       '  if (-not (Ensure-FreeDiskSpace -MinGb 2.0 -StepName "Scoop $AppRef")) { return }',
       '  if ($Label) { Write-Host "  -> [$Label] scoop install $AppRef" } else { Write-Host "  -> scoop install $AppRef" }',
       `  scoop install $AppRef${scoopCfg.installGlobal ? ' --global' : ''}`,
-      '  & scoop cache rm * 2>$null | Out-Null',
+      '  # Free only this app\'s download: the rest of the cache holds bundled packages still waiting to be installed',
+      '  $AppName = ($AppRef -split "/")[-1]',
+      '  & scoop cache rm $AppName 2>$null | Out-Null',
       '}',
       '',
       'if (Get-Command scoop -ErrorAction SilentlyContinue) {',
@@ -1501,30 +1527,24 @@ export function generateFirstLogonPs1(config, paths = {}) {
 
     const globalFlag = scoopCfg.installGlobal ? ' --global' : '';
     lines.push('  Write-Host "[SCOOP] Installing selected applications..."');
+    const scoopKey = (a) => a.name.toLowerCase();
+    const pushScoopInstall = (a, label, indent = '  ') => {
+      const ref = a.bucket ? `${a.bucket}/${a.name}` : a.name;
+      lines.push(`${indent}Invoke-ScoopSafe '${escapePsSingle(ref)}'${label ? ` '${label}'` : ''}`);
+    };
     if (smart && smart.enabled && (smartLowScoop.length > 0 || smartHighScoop.length > 0)) {
+      // Each tier gets its own apps plus the apps chosen in the current UI that its profile lacks
+      const pushTier = (tierApps, label) => {
+        for (const a of tierApps) pushScoopInstall(a, label, '    ');
+        for (const a of appsMissingFrom(tierApps, scoopApps, scoopKey)) pushScoopInstall(a, 'SHARED', '    ');
+      };
       lines.push('  if ($ActiveProfileTier -eq "LOW_RAM") {');
-      for (const a of smartLowScoop) {
-        const ref = a.bucket ? `${a.bucket}/${a.name}` : a.name;
-        lines.push(`    Invoke-ScoopSafe '${escapePsSingle(ref)}' 'LOW_RAM'`);
-      }
+      pushTier(smartLowScoop, 'LOW_RAM');
       lines.push('  } else {');
-      for (const a of smartHighScoop) {
-        const ref = a.bucket ? `${a.bucket}/${a.name}` : a.name;
-        lines.push(`    Invoke-ScoopSafe '${escapePsSingle(ref)}' 'HIGH_SPEC'`);
-      }
+      pushTier(smartHighScoop, 'HIGH_SPEC');
       lines.push('  }');
-      // Also install any additional shared Scoop apps chosen in current UI
-      const tierNames = new Set([...smartLowScoop, ...smartHighScoop].map((x) => x.name.toLowerCase()));
-      for (const a of scoopApps) {
-        if (tierNames.has(a.name.toLowerCase())) continue;
-        const ref = a.bucket ? `${a.bucket}/${a.name}` : a.name;
-        lines.push(`  Invoke-ScoopSafe '${escapePsSingle(ref)}' 'SHARED'`);
-      }
     } else {
-      for (const a of scoopApps) {
-        const ref = a.bucket ? `${a.bucket}/${a.name}` : a.name;
-        lines.push(`  Invoke-ScoopSafe '${escapePsSingle(ref)}'`);
-      }
+      for (const a of scoopApps) pushScoopInstall(a);
     }
     if (klite.enabled && klite.mode === 'mpchc-scoop') {
       lines.push(`  Invoke-ScoopSafe 'extras/mpc-hc-fork' 'MEDIA'`);
@@ -1544,6 +1564,8 @@ export function generateFirstLogonPs1(config, paths = {}) {
         '  Stop-Service WSearch -Force -ErrorAction SilentlyContinue; Set-Service WSearch -StartupType Disabled -ErrorAction SilentlyContinue'
       );
     }
+
+    lines.push('  & scoop cache rm * 2>$null | Out-Null');
 
     if (autoUpdate.updateScoopOnInstall !== false) {
       lines.push(
@@ -1592,7 +1614,8 @@ export function generateFirstLogonPs1(config, paths = {}) {
       if (ext === '.msi') {
         lines.push(`Start-Process -FilePath "msiexec.exe" -ArgumentList '/i "C:\\WinForge\\Installers\\${fileName}" ${args || '/qn /norestart'}' -Wait`);
       } else if (ext === '.ps1') {
-        lines.push(`& "C:\\WinForge\\Installers\\${fileName}"`);
+        const ps1Args = getPs1Args(app);
+        lines.push(`& "C:\\WinForge\\Installers\\${fileName}"${ps1Args ? ` ${ps1Args}` : ''}`);
       } else {
         lines.push(`Start-Process -FilePath "C:\\WinForge\\Installers\\${fileName}" ${args ? `-ArgumentList '${args}'` : ''} -Wait`);
       }
@@ -1632,7 +1655,8 @@ export function generateFirstLogonPs1(config, paths = {}) {
   }
 
   // GitHub Releases & Craft Apps Installer
-  if (ghApps.length > 0) {
+  const hasTierGhApps = Boolean(smart?.enabled) && (smartLowGh.length > 0 || smartHighGh.length > 0);
+  if (ghApps.length > 0 || hasTierGhApps) {
     lines.push(
       'Write-Host "[GITHUB] Installing selected GitHub Releases & Craft Apps..."',
       '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
@@ -1657,7 +1681,7 @@ export function generateFirstLogonPs1(config, paths = {}) {
       ''
     );
 
-    for (const app of ghApps) {
+    const pushGhInstall = (app) => {
       const safeRepo = (app.repo || app.name || 'app').replace(/[^a-zA-Z0-9_-]/g, '_');
       const cachedName = app.assetName ? `${safeRepo}__${app.assetName}` : '';
       const appName = escapePsSingle(app.name || app.repo);
@@ -1710,6 +1734,20 @@ export function generateFirstLogonPs1(config, paths = {}) {
         `}`,
         ''
       );
+    };
+
+    if (hasTierGhApps) {
+      const ghKey = (a) => String(a.repo || a.name || a.assetUrl).toLowerCase();
+      const pushTier = (tierApps) => {
+        for (const app of [...tierApps, ...appsMissingFrom(tierApps, ghApps, ghKey)]) pushGhInstall(app);
+      };
+      lines.push('if ($ActiveProfileTier -eq "LOW_RAM") {');
+      pushTier(smartLowGh);
+      lines.push('} else {');
+      pushTier(smartHighGh);
+      lines.push('}', '');
+    } else {
+      for (const app of ghApps) pushGhInstall(app);
     }
   }
 
@@ -2183,7 +2221,7 @@ export function generateBuildScriptPs1(config, paths) {
 
   const sourceIso = escapePsSingle(iso.sourcePath || '');
   const outputIso = escapePsSingle(iso.outputPath || '');
-  const workDir = escapePsSingle(paths.workDir);
+  const workDir = escapePsSingle(resolveBuildTempDir(paths.workDir));
   const stagingDir = escapePsSingle(paths.stagingDir);
   const oscdimgPath = escapePsSingle(paths.oscdimgPath);
   const scoopCacheDir = escapePsSingle(paths.scoopCacheDir || '');
@@ -2294,6 +2332,15 @@ try {
     New-Item -ItemType Directory -Path $outParent -Force | Out-Null
   }
 
+  # The work directory is deleted below, so none of the real inputs/outputs may live inside it
+  $sep = [string][IO.Path]::DirectorySeparatorChar
+  $workPrefix = [IO.Path]::GetFullPath($WorkDir).TrimEnd($sep) + $sep
+  foreach ($keep in @($SourceIso, $OutputIso, $StagingDir)) {
+    if ([IO.Path]::GetFullPath($keep).StartsWith($workPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+      throw "'$keep' is inside the temporary folder $WorkDir, which is erased on every build. Move it or choose another location."
+    }
+  }
+
   # Reset work directories cleanly
   if (Test-Path -LiteralPath $WorkDir) {
     Remove-Item -LiteralPath $WorkDir -Recurse -Force
@@ -2326,10 +2373,17 @@ try {
   $mountIndex = $EditionIdx
 
   if ((Test-Path -LiteralPath $esdPath) -and -not (Test-Path -LiteralPath $wimPath)) {
-    Write-Host "  Detected install.esd -> exporting index $EditionIdx to install.wim..."
-    Invoke-Dism @("/Export-Image", "/SourceImageFile:$esdPath", "/SourceIndex:$EditionIdx", "/DestinationImageFile:$wimPath", "/Compress:max", "/CheckIntegrity")
+    if ($KeepSingle) {
+      Write-Host "  Detected install.esd -> exporting index $EditionIdx to install.wim..."
+      Invoke-Dism @("/Export-Image", "/SourceImageFile:$esdPath", "/SourceIndex:$EditionIdx", "/DestinationImageFile:$wimPath", "/Compress:max", "/CheckIntegrity")
+      $mountIndex = 1
+    } else {
+      Write-Host "  Detected install.esd -> exporting all editions to install.wim..."
+      foreach ($img in @(Get-WindowsImage -ImagePath $esdPath)) {
+        Invoke-Dism @("/Export-Image", "/SourceImageFile:$esdPath", "/SourceIndex:$($img.ImageIndex)", "/DestinationImageFile:$wimPath", "/Compress:max", "/CheckIntegrity")
+      }
+    }
     Remove-Item -LiteralPath $esdPath -Force
-    $mountIndex = 1
   } elseif (Test-Path -LiteralPath $wimPath) {
     if ($KeepSingle) {
       Write-Host "  Exporting single selected edition (index $EditionIdx) to shrink ISO..."
@@ -2558,7 +2612,9 @@ ${debloat.dismResetBase ? `  Write-Host "  Running DISM /StartComponentCleanup /
   # Optional ESD compression for smallest ISO
   if ($Compression -eq "recovery") {
     Write-Host "  Compressing install.wim -> install.esd (LZMS solid compression, this takes a while)..." -ForegroundColor Cyan
-    Invoke-Dism @("/Export-Image", "/SourceImageFile:$wimPath", "/SourceIndex:1", "/DestinationImageFile:$esdPath", "/Compress:recovery", "/CheckIntegrity")
+    foreach ($img in @(Get-WindowsImage -ImagePath $wimPath)) {
+      Invoke-Dism @("/Export-Image", "/SourceImageFile:$wimPath", "/SourceIndex:$($img.ImageIndex)", "/DestinationImageFile:$esdPath", "/Compress:recovery", "/CheckIntegrity")
+    }
     Remove-Item -LiteralPath $wimPath -Force
   }
 
