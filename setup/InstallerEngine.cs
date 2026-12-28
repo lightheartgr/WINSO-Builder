@@ -9,7 +9,7 @@ namespace WINSOBuilderSetup;
 public static class InstallerEngine
 {
     public const string AppName = "WINSO Builder";
-    public const string AppVersion = "1.0.0";
+    public const string AppVersion = "1.0.1";
     public const string UninstallRegKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\WINSOBuilder";
 
     public static string DefaultInstallDir =>

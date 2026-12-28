@@ -53,7 +53,7 @@
 3. Launch **WINSO Builder** (runs elevated as Administrator for DISM/ISO servicing).
 
 ### Option B: Portable Edition (No Install)
-1. Download **`WINSOBuilder-Portable-v1.0.0.zip`** from the [Releases](https://github.com/lightheartgr/WINSO-Builder/releases) page.
+1. Download **`WINSOBuilder-Portable-v1.0.1.zip`** from the [Releases](https://github.com/lightheartgr/WINSO-Builder/releases) page.
 2. Extract `WINSOBuilder-Portable` anywhere (local drive or USB stick) — `node_modules` is pre-bundled, and all profiles, caches, and logs stay inside the extracted folder.
 3. Double-click **`WINSOBuilder.exe`**.
 
@@ -82,7 +82,7 @@ npm run build:setup
 
 Outputs both packages to `dist\`:
 - `dist\WINSOBuilder-Setup.exe`
-- `dist\WINSOBuilder-Portable-v1.0.0.zip`
+- `dist\WINSOBuilder-Portable-v1.0.1.zip`
 
 ---
 
